@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PadalaKo — Rider</title>
+<script>
+  window.__IS_RECOVERY__ =
+    window.location.hash.includes('type=recovery') ||
+    window.location.search.includes('type=recovery') ||
+    window.location.search.includes('code=');
+</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #f0f7fa;
+    --card: #ffffff;
+    --surface-sub: #f5fafe;
+    --ink: #0f293a;
+    --muted: #4b687a;
+    --line: #cde1ec;
+    --brand: #0284c7;
+    --brand-ink: #ffffff;
+    --brand-soft: #e0f2fe;
+    --brand-border: #bae6fd;
+    --accept: #d97706;
+    --accept-border: #f59e0b;
+    --err: #dc2626;
+    --err-soft: #fef2f2;
+    --badge-bg: #e2eff6;
+    --badge-booked-bg: #fef3c7;
+    --badge-booked-ink: #92400e;
+    --badge-assigned-bg: #e0f2fe;
+    --badge-picked-bg: #dbeafe;
+    --nav-bg: #e0f2fe;
+    --nav-border: #bae6fd;
+    --nav-ink: #0369a1;
+    --copy-bg: #e6f2f8;
+    --copy-active: #d0e7f3;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1620;
+      --card: #132230;
+      --surface-sub: #182b3c;
+      --ink: #e6f2f8;
+      --muted: #8faec2;
+      --line: #233b4e;
+      --brand: #38bdf8;
+      --brand-ink: #061826;
+      --brand-soft: #10324a;
+      --brand-border: #1e4e6e;
+      --accept: #f59e0b;
+      --accept-border: #fbbf24;
+      --err: #f87171;
+      --err-soft: #35161a;
+      --badge-bg: #1d3548;
+      --badge-booked-bg: #3b2a10;
+      --badge-booked-ink: #fcd34d;
+      --badge-assigned-bg: #123852;
+      --badge-picked-bg: #163056;
+      --nav-bg: #10324a;
+      --nav-border: #1e4e6e;
+      --nav-ink: #7dd3fc;
+      --copy-bg: #1d3548;
+      --copy-active: #27465e;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .brand-header { display:flex; align-items:center; gap:10px; margin:4px 0 12px; color:var(--ink); }
+  .brand-header svg { height:36px; width:auto; display:block; }
+  h1 { font-size:1.3rem; margin:6px 0 14px; }
+  h2 { font-size:1.1rem; margin:18px 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 12px; }
+  .card.avail { border-left:4px solid var(--accept-border); }
+  label { display:block; font-size:.9rem; color:var(--muted); margin-top:10px; }
+  input, select, button { font:inherit; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-sub); color:var(--ink); width:100%; }
+  input:focus, select:focus { outline:2px solid var(--brand); outline-offset:-1px; border-color:var(--brand); }
+  button { cursor:pointer; }
+  button.primary { background:var(--brand); color:var(--brand-ink); border:0; font-weight:600; }
+  button.accept { background:var(--accept); color:#fff; border:0; font-weight:600; }
+  button.copy-btn { width:auto; display:inline-block; font-size:.76rem; padding:2px 8px; margin-left:6px; border-radius:6px; background:var(--copy-bg); color:var(--ink); border:1px solid var(--line); vertical-align:middle; }
+  button.copy-btn:active { background:var(--copy-active); }
+  .pass-wrap { display:flex; gap:6px; }
+  .pass-wrap button { width:auto; padding:0 14px; flex-shrink:0; }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .top button { width:auto; padding:8px 12px; }
+  .ctrl-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  @media (max-width:420px) { .ctrl-grid { grid-template-columns:1fr; } }
+  .wallet-box { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--surface-sub); }
+  .wallet-box.credit { background:var(--brand-soft); border-color:var(--brand-border); }
+  .wallet-label { font-size:.75rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  .wallet-box.credit .wallet-label { color:var(--brand); }
+  .wallet-val { font-size:1.35rem; font-weight:700; margin-top:2px; }
+  .wallet-box.credit .wallet-val { color:var(--brand); }
+  .wallet-sub { font-size:.78rem; color:var(--muted); margin-top:2px; }
+  .badge { display:inline-block; font-size:.78rem; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--badge-bg); color:var(--ink); }
+  .badge.veh { background:var(--brand-soft); color:var(--brand); text-transform:uppercase; }
+  .badge.booked { background:var(--badge-booked-bg); color:var(--badge-booked-ink); }
+  .badge.assigned { background:var(--badge-assigned-bg); color:var(--brand); }
+  .badge.picked_up { background:var(--badge-picked-bg); color:var(--brand); }
+  .muted { color:var(--muted); font-size:.88rem; }
+  .line { margin-top:8px; }
+  .big { font-size:1.05rem; }
+  .msg { border-radius:10px; padding:10px 12px; margin:10px 0; background:var(--err-soft); color:var(--err); }
+  .msg.ok { background:var(--brand-soft); color:var(--brand); }
+  .note { border-radius:10px; padding:10px 12px; margin:10px 0; background:var(--brand-soft); border:1px solid var(--brand-border); color:var(--ink); font-size:.9rem; }
+  .job-map { width:100%; height:240px; border-radius:10px; margin-top:10px; z-index:0; border:1px solid var(--line); }
+  .map-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:.78rem; color:var(--muted); margin-top:6px; }
+  .map-legend span { display:inline-flex; align-items:center; gap:5px; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .nav-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .nav-btn { display:block; text-align:center; padding:8px 10px; border-radius:8px; background:var(--nav-bg); border:1px solid var(--nav-border); color:var(--nav-ink); font-size:.84rem; font-weight:600; text-decoration:none; }
+  a { color:var(--brand); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header class="brand-header" aria-label="PadalaKo">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 56" role="img" aria-label="PadalaKo Logo">
+      <defs>
+        <linearGradient id="pkPinGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+      </defs>
+      <rect x="2" y="16" width="11" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <rect x="0" y="24" width="14" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <rect x="3" y="32" width="10" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <path d="M35 4C23.4 4 14 13.2 14 24.6C14 38.5 35 53 35 53C35 53 56 38.5 56 24.6C56 13.2 46.6 4 35 4Z" fill="url(#pkPinGrad)"/>
+      <polygon points="35,13 45,18.5 35,24 25,18.5" fill="#ffffff"/>
+      <polygon points="25,18.5 35,24 35,35.5 25,30" fill="#e0f2fe"/>
+      <polygon points="45,18.5 35,24 35,35.5 45,30" fill="#bae6fd"/>
+      <line x1="30" y1="15.7" x2="40" y2="21.2" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="66" y="37" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="800" letter-spacing="-0.6">
+        <tspan fill="currentColor">Padala</tspan><tspan fill="#0284c7">Ko</tspan>
+      </text>
+    </svg>
+  </header>
+  <section id="loginView">
+    <h1>Rider login</h1>
+    <div id="loginForm" class="card">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="off">
+      <label for="password">Password</label>
+      <div class="pass-wrap">
+        <input id="password" type="password" autocomplete="new-password">
+        <button id="togglePassBtn" type="button">Show</button>
+      </div>
+      <div id="loginError" class="msg" hidden></div>
+      <button id="signInBtn" class="primary" type="button" style="margin-top:14px">Sign in</button>
+      <div style="text-align:center; margin-top:12px;">
+        <a href="#" id="forgotPassLink" style="font-size:.9rem; font-weight:600;">Forgot password?</a>
+      </div>
+    </div>
+
+    <!-- Reset Password Box (appears after clicking email reset link) -->
+    <div id="resetBox" class="card" hidden>
+      <h2 style="margin-top:0">Set New Password</h2>
+      <div class="muted">Enter and confirm your new password below (minimum 6 characters).</div>
+      <label for="newPassword">New Password</label>
+      <div class="pass-wrap">
+        <input id="newPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+        <button id="toggleNewPassBtn" type="button">Show</button>
+      </div>
+      <label for="confirmNewPassword">Confirm New Password</label>
+      <div class="pass-wrap">
+        <input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+        <button id="toggleConfirmPassBtn" type="button">Show</button>
+      </div>
+      <div id="resetMsg" class="msg" hidden></div>
+      <button id="saveNewPassBtn" class="primary" type="button" style="margin-top:14px">Update Password</button>
+    </div>
+  </section>
+
+  <section id="appView" hidden>
+    <div class="top">
+      <h1>Rider Dashboard</h1>
+      <button id="signOut" type="button">Sign out</button>
+    </div>
+    <div class="muted" id="who"></div>
+
+    <!-- Wallet & Load Credit Card -->
+    <div class="card" style="margin-top:12px">
+      <div class="ctrl-grid">
+        <div class="wallet-box credit" style="grid-column:1/-1">
+          <div class="wallet-label">Credit Wallet</div>
+          <div id="displayCreditBalance" class="wallet-val">₱0.00</div>
+          <div class="wallet-sub">20% commission per trip</div>
+        </div>
+        <div class="wallet-box" hidden><!-- COD is switched off -->
+          <div class="wallet-label">COD Limit (Admin Set)</div>
+          <div id="displayCashOnHand" class="wallet-val">₱0.00</div>
+          <div class="wallet-sub">Max COD allowed</div>
+        </div>
+      </div>
+
+      <button id="btnToggleTopup" class="primary" type="button" style="margin-top:10px">+ Load Credit Wallet</button>
+
+      <div id="topupFormBox" hidden style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
+        <div class="note" style="margin-top:0">
+          <strong>How to load credit:</strong><br>
+          1. Send payment via <strong>GCash</strong> to <strong id="masterGcashNum">0998-180-9349</strong> <button type="button" class="copy-btn" onclick="navigator.clipboard?.writeText('09981809349');this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>.<br>
+          2. Enter the exact amount and Reference No. below.<br>
+          3. Admin will credit your wallet once verified.
+        </div>
+
+        <div class="ctrl-grid">
+          <div>
+            <label for="topupAmount" style="margin-top:0">Amount (min ₱50)</label>
+            <input id="topupAmount" type="number" placeholder="e.g. 500" min="50" step="50">
+          </div>
+          <div>
+            <label for="topupMethod" style="margin-top:0">Payment Method</label>
+            <select id="topupMethod">
+              <option value="GCash">GCash</option>
+              <option value="Maya">Maya</option>
+              <option value="Bank">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="topupRef">Reference Number</label>
+        <input id="topupRef" type="text" placeholder="Enter GCash / Maya Reference No.">
+
+        <button id="btnSubmitTopup" class="primary" type="button" style="margin-top:10px">Submit Load Request</button>
+        <div id="walletMsg" class="msg" hidden></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ctrl-grid">
+        <button id="shareBtn" type="button">Share location: OFF</button>
+        <button id="autoBtn" type="button">Auto-accept (≤3 km): OFF</button>
+      </div>
+      <div id="locMsg" class="muted line"></div>
+      <div id="autoMsg" class="muted line"></div>
+      <div class="note" style="margin-bottom:0">Keep this page open and the screen on while delivering. You may show as offline, and location sharing and auto-accept pause, if the phone locks or you switch apps.</div>
+    </div>
+
+    <div id="jobError" class="msg" hidden></div>
+
+    <h2>Available bookings <span id="availCount" class="badge booked">0</span></h2>
+    <div id="availableJobs"></div>
+
+    <h2>My active deliveries</h2>
+    <div id="jobs"></div>
+
+    <details id="tipHistory" class="card">
+      <summary style="font-weight:700; cursor:pointer;">My tips</summary>
+      <div id="tipList"></div>
+    </details>
+  </section>
+  <details id="riderPolicy" style="margin:18px 0; padding:12px 14px; border:1px solid #94a3b8; border-radius:12px;">
+    <summary style="font-weight:700; cursor:pointer;">Cancellation &amp; No-Show Policy</summary>
+    <p><strong>After you accept a job</strong></p>
+    <ul>
+      <li>Tap <strong>Arrived at pickup</strong> when you get there. Without it, a sender no-show cannot be charged.</li>
+      <li>Go to the pickup point right away. No progress for 15 minutes without notice counts as a rider no-show.</li>
+      <li>Do not cancel unless you have a valid reason: vehicle breakdown, accident, unsafe location, prohibited or overweight item, or a parcel that does not fit your vehicle.</li>
+      <li>To cancel, call <a href="tel:09981809349">09981809349</a> with the booking ref number and your reason.</li>
+      <li>Never ask the customer to cancel for you.</li>
+    </ul>
+    <p><strong>Customer or recipient not around</strong></p>
+    <ul>
+      <li>Call or text them, and wait at least 5 minutes at the pinned location.</li>
+      <li>Contact 09981809349 before you leave. Do not leave a parcel unattended.</li>
+      <li>If the recipient cannot receive it, return the parcel to the sender as instructed.</li>
+      <li>A confirmed &#8369;50 late-cancellation or sender no-show fee is added to your credit wallet after PadalaKo approves it. Wallet credit is not cash.</li>
+      <li>If a job shows an unpaid cancellation fee, collect it in cash at pickup. It is deducted from your credit when you complete the delivery.</li>
+      <li>Repeated cancellations with the same customer are reviewed. Arranging them to collect fees leads to deactivation.</li>
+    </ul>
+    <p><strong>Penalties</strong> (cancellation without a valid reason, rider no-show, or asking a customer to cancel)</p>
+    <ul>
+      <li>1st offense: warning.</li>
+      <li>2nd offense within 30 days: 24-hour suspension.</li>
+      <li>3rd offense within 30 days: 7-day suspension.</li>
+      <li>4th offense within 30 days: account review and possible deactivation.</li>
+      <li>Theft, tampering, fraud or a false no-show report: immediate deactivation pending investigation.</li>
+    </ul>
+    <p>To appeal a penalty, contact 09981809349 within 7 days.</p>
+    <p><strong>Tips</strong></p>
+    <ul>
+      <li>A tip is paid by the sender at pickup by cash, GCash or Maya. All of it is yours, with no commission.</li>
+      <li>Check your wallet before you answer <strong>received</strong> for GCash or Maya. Use your own QR.</li>
+      <li>If the booking is cancelled before pickup, return any tip already paid.</li>
+      <li>After pickup you keep the tip, even if the parcel has to be returned. Complaints are handled case by case.</li>
+      <li>Do not ask for a bigger tip. A false tip report is treated as fraud.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+  window.addEventListener('error', function (ev) {
+    var box = document.getElementById('loginError');
+    if (box) {
+      box.textContent = 'App error: ' + (ev.message || 'Unknown error');
+      box.hidden = false;
+    }
+  });
+</script>
+<script>
+  document.write('<scr' + 'ipt src="https://cdn.jsdelivr' + '.net/npm/@supabase/supabase-js@2"></scr' + 'ipt>');
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function loginError(t) { const e = $('loginError'); e.textContent = t || ''; e.hidden = !t; }
+
+  if (typeof window.supabase === 'undefined') {
+    loginError('Could not load Supabase library from jsdelivr. Check your internet connection.');
+    throw new Error('Supabase SDK missing');
+  }
+  if (typeof APP_CONFIG === 'undefined' || !APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_ANON_KEY) {
+    loginError('config.js is missing or incomplete. Make sure config.js is in the same folder as rider.html.');
+    throw new Error('APP_CONFIG missing');
+  }
+
+  const db = window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY,
+    { auth: { storageKey: 'padalako-rider' } });
+  const peso = (n) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+  const LABEL = { assigned: 'Go pick up', picked_up: 'On the way' };
+  const VEH = { motorcycle: 'Motorcycle', car: 'Car / Sedan', van: 'Van / L300' };
+  const AUTO_RADIUS_KM = 3.0;
+
+  let user = null, timer = null, watchId = null, lastSent = 0, wakeLock = null;
+  let lastLat = null, lastLng = null, knownAvailIds = null;
+  let autoAccept = false, activeJobCount = 0, isClaiming = false;
+  let isRecovering = Boolean(window.__IS_RECOVERY__);
+
+  /* Online heartbeat: runs while a rider is signed in, with or without location sharing */
+  const HEARTBEAT_MS = 30000;
+  let beatTimer = null;
+
+  async function beat() {
+    try {
+      // single-device rule: if another device signed in, this one is signed out
+      const { data: st, error: se } = await db.rpc('rider_check_session');
+      if (se) console.warn('Session check failed:', se.message);
+      else if (st === 'replaced') { await forceLogout(KICK_MSG); return; }
+      const { error } = await db.rpc('rider_heartbeat');
+      if (error) console.warn('Heartbeat failed:', error.message);
+    } catch (e) {
+      console.warn('Heartbeat failed:', e.message || e);
+    }
+  }
+  function startHeartbeat() {
+    clearInterval(beatTimer);
+    beatTimer = setInterval(beat, HEARTBEAT_MS);
+    beat();
+    requestWake();
+  }
+  function stopHeartbeat() {
+    clearInterval(beatTimer);
+    beatTimer = null;
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  }
+  function resumeHeartbeat() {
+    if (beatTimer === null || document.visibilityState !== 'visible') return;
+    beat();
+    requestWake();
+  }
+  window.addEventListener('online', resumeHeartbeat);
+  window.addEventListener('pageshow', resumeHeartbeat);
+
+  /* Single device per rider */
+  const KICK_MSG = 'You were signed out because this account signed in on another device. Only one device can be active at a time.';
+  const BLOCK_MSG = 'This account is already signed in on another device. Sign out there first. If that device is off or closed, you can sign in here after about 2 minutes.';
+  let manualSignOut = false, kicking = false;
+
+  // Local sign-out only (scope: 'local'), so the newly active device is NOT signed out.
+  // Does not call rider_go_offline, because the rider is online on the other device.
+  async function forceLogout(msg) {
+    if (kicking) return;
+    kicking = true;
+    try {
+      setAutoAccept(false);
+      stopSharing();
+      stopHeartbeat();
+      clearInterval(timer);
+      knownAvailIds = null;
+      user = null;
+      try { await db.auth.signOut({ scope: 'local' }); } catch (e) { /* session already revoked */ }
+      showView('login');
+      loginError(msg);
+    } finally {
+      kicking = false;
+    }
+  }
+
+  function openResetView() {
+    isRecovering = true;
+    showView('login');
+    $('loginForm').hidden = true;
+    $('resetBox').hidden = false;
+  }
+
+  async function doSignIn() {
+    loginError('');
+    const btn = $('signInBtn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    try {
+      const { data, error } = await db.auth.signInWithPassword({
+        email: $('email').value.trim(),
+        password: $('password').value
+      });
+      if (error) { loginError(error.message); return; }
+      await enter(data.user, true);
+    } catch (err) {
+      loginError('Sign-in failed: ' + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  }
+
+  $('signInBtn').addEventListener('click', doSignIn);
+
+  /* Show / Hide Password Toggles */
+  $('togglePassBtn').addEventListener('click', () => {
+    const p = $('password');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('togglePassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('toggleNewPassBtn').addEventListener('click', () => {
+    const p = $('newPassword');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('toggleNewPassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('toggleConfirmPassBtn').addEventListener('click', () => {
+    const p = $('confirmNewPassword');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('toggleConfirmPassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  /* Forgot Password (Send Reset Email) */
+  $('forgotPassLink').addEventListener('click', async (e) => {
+    e.preventDefault();
+    loginError('');
+    const email = $('email').value.trim();
+    if (!email) {
+      loginError('Please enter your email address first, then click "Forgot password?".');
+      $('email').focus();
+      return;
+    }
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    const box = $('loginError');
+    if (error) {
+      box.className = 'msg';
+      box.textContent = error.message;
+    } else {
+      box.className = 'msg ok';
+      box.textContent = 'Password reset link sent to ' + email + '. Check your inbox (and spam folder).';
+    }
+    box.hidden = false;
+  });
+
+  /* Handle Return from Email Reset Link */
+  db.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      openResetView();
+    }
+    // session revoked server-side (rider signed in on another device)
+    if (event === 'SIGNED_OUT' && user && !manualSignOut && !kicking) {
+      setTimeout(() => forceLogout(KICK_MSG), 0);
+    }
+  });
+
+  $('saveNewPassBtn').addEventListener('click', async () => {
+    const newPassword = $('newPassword').value;
+    const confirmPassword = $('confirmNewPassword').value;
+    const msg = $('resetMsg');
+    msg.hidden = true;
+    if (newPassword.length < 6) {
+      msg.className = 'msg';
+      msg.textContent = 'Password must be at least 6 characters.';
+      msg.hidden = false;
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      msg.className = 'msg';
+      msg.textContent = 'Passwords do not match. Please re-enter.';
+      msg.hidden = false;
+      return;
+    }
+    const btn = $('saveNewPassBtn');
+    btn.disabled = true;
+    btn.textContent = 'Updating…';
+    const { error } = await db.auth.updateUser({ password: newPassword });
+    btn.disabled = false;
+    btn.textContent = 'Update Password';
+    if (error) {
+      msg.className = 'msg';
+      msg.textContent = error.message;
+      msg.hidden = false;
+      return;
+    }
+    msg.className = 'msg ok';
+    msg.textContent = 'Password updated! Redirecting to dashboard…';
+    msg.hidden = false;
+    isRecovering = false;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setTimeout(async () => {
+      $('resetBox').hidden = true;
+      $('loginForm').hidden = false;
+      const { data } = await db.auth.getSession();
+      if (data && data.session) await enter(data.session.user, true);
+    }, 1500);
+  });
+
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) {
+      if (c == null || c === false) continue;
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+  const tel = (p) => h('a', { href: 'tel:' + String(p).replace(/[^0-9+]/g, '') }, String(p).replace(/^\+63(\d{10})$/, '+63 $1'));
+
+  function copyBtn(text, label = 'Copy') {
+    const btn = h('button', {
+      type: 'button',
+      class: 'copy-btn',
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = label; }, 1500);
+      }
+    }, label);
+    return btn;
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.35);
+    } catch (e) { /* audio optional */ }
+  }
+
+  function showView(name) { $('loginView').hidden = name !== 'login'; $('appView').hidden = name !== 'app'; }
+  function jobError(t) { const e = $('jobError'); e.textContent = t || ''; e.hidden = !t; }
+  function locMsg(t) { $('locMsg').textContent = t || ''; }
+  function autoMsg(t) { $('autoMsg').textContent = t || ''; }
+  function walletMsg(t, isOk = false) {
+    const e = $('walletMsg');
+    e.textContent = t || '';
+    e.className = isOk ? 'msg ok' : 'msg';
+    e.hidden = !t;
+  }
+
+  $('btnToggleTopup').addEventListener('click', () => {
+    const box = $('topupFormBox');
+    box.hidden = !box.hidden;
+    if (!box.hidden) walletMsg('');
+  });
+
+  $('btnSubmitTopup').addEventListener('click', async () => {
+    walletMsg('');
+    const amount = parseFloat($('topupAmount').value);
+    const method = $('topupMethod').value;
+    const ref = $('topupRef').value.trim();
+    if (isNaN(amount) || amount < 50) {
+      walletMsg('Minimum load request is ₱50.');
+      return;
+    }
+    if (!ref) {
+      walletMsg('Please enter your payment reference number.');
+      return;
+    }
+    const btn = $('btnSubmitTopup');
+    btn.disabled = true;
+    btn.textContent = 'Submitting…';
+    try {
+      const { error } = await db.rpc('request_credit_topup', {
+        p_amount: amount,
+        p_method: method,
+        p_reference: ref
+      });
+      if (error) {
+        walletMsg(error.message);
+      } else {
+        walletMsg('Load request submitted! Waiting for admin approval.', true);
+        $('topupAmount').value = '';
+        $('topupRef').value = '';
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Submit Load Request';
+    }
+  });
+
+  async function loadRiderWallet() {
+    if (!user) return;
+    const { data, error } = await db
+      .from('riders')
+      .select('credit_balance, cash_on_hand')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (data && !error) {
+      $('displayCreditBalance').textContent = peso(Number(data.credit_balance || 0));
+      $('displayCashOnHand').textContent = peso(Number(data.cash_on_hand || 0));
+    }
+  }
+
+  function setAutoAccept(enabled) {
+    autoAccept = enabled;
+    $('autoBtn').textContent = 'Auto-accept (≤' + AUTO_RADIUS_KM + ' km): ' + (enabled ? 'ON' : 'OFF');
+    $('autoBtn').className = enabled ? 'primary' : '';
+    if (enabled) {
+      if (watchId === null) startSharing();
+      autoMsg('Auto-accept active: nearest matching job within ' + AUTO_RADIUS_KM + ' km will be claimed automatically when you have no active delivery.');
+    } else {
+      autoMsg('');
+    }
+  }
+
+  $('autoBtn').addEventListener('click', () => {
+    setAutoAccept(!autoAccept);
+    if (autoAccept) refreshAll();
+  });
+
+  $('signOut').addEventListener('click', async () => {
+    manualSignOut = true;
+    setAutoAccept(false);
+    stopSharing();
+    stopHeartbeat();
+    // only mark offline if this is still the rider's active device
+    let wasActive = true;
+    try {
+      const { data: rel, error: re } = await db.rpc('rider_release_session');
+      if (!re && rel === false) wasActive = false;
+    } catch (e) { /* function not installed yet: behave as before */ }
+    if (wasActive) {
+      // mark offline now, while still signed in
+      try {
+        const { error } = await db.rpc('rider_go_offline');
+        if (error) console.warn('Go offline failed:', error.message);
+      } catch (e) { console.warn('Go offline failed:', e.message || e); }
+    }
+    clearInterval(timer);
+    knownAvailIds = null;
+    user = null;
+    await db.auth.signOut();
+    showView('login');
+    manualSignOut = false;
+  });
+
+  async function enter(u, fresh) {
+    if (isRecovering) { openResetView(); return; }
+    const { data: prof, error } = await db.from('profiles').select('role, full_name').eq('id', u.id).maybeSingle();
+    if (error || !prof || prof.role !== 'rider') {
+      await db.auth.signOut();
+      showView('login');
+      loginError(error ? error.message : 'This account is not a rider.');
+      return;
+    }
+    // single-device rule: a fresh sign-in takes over; an existing session must still be the active one
+    try {
+      const { data: st, error: se } = fresh ? await db.rpc('rider_claim_session') : await db.rpc('rider_check_session');
+      if (se) console.warn('Session check failed:', se.message);
+      else if (fresh && st === 'blocked') {
+        // another device is already active: refuse this login (server already revoked this new session)
+        await db.auth.signOut({ scope: 'local' });
+        showView('login');
+        loginError(BLOCK_MSG);
+        return;
+      }
+      else if (!fresh && st === 'replaced') {
+        await db.auth.signOut({ scope: 'local' });
+        showView('login');
+        loginError(KICK_MSG);
+        return;
+      }
+    } catch (e) { console.warn('Session check failed:', e.message || e); }
+    const { data: riderRow } = await db.from('riders').select('vehicle_type, vehicle_color_make, plate_no, credit_balance, cash_on_hand').eq('id', u.id).maybeSingle();
+    const vType = (riderRow && riderRow.vehicle_type) || 'motorcycle';
+    const vehInfo = [riderRow && riderRow.vehicle_color_make, riderRow && riderRow.plate_no].filter(Boolean).join(' · ');
+    user = u;
+    $('who').replaceChildren(
+      'Signed in as ' + (prof.full_name || u.email) + ' ',
+      h('span', { class: 'badge veh' }, VEH[vType] || vType),
+      vehInfo ? ' · ' + vehInfo : ''
+    );
+    if (riderRow) {
+      $('displayCreditBalance').textContent = peso(Number(riderRow.credit_balance || 0));
+      $('displayCashOnHand').textContent = peso(Number(riderRow.cash_on_hand || 0));
+    }
+    showView('app');
+    startHeartbeat();
+    await refreshAll();
+    clearInterval(timer);
+    timer = setInterval(refreshAll, 6000);
+  }
+
+  async function refreshAll() {
+    await loadRiderWallet();
+    await loadJobs();
+    await loadAvailable();
+  }
+
+  async function loadAvailable() {
+    const { data, error } = await db.rpc('get_available_orders', { p_lat: lastLat, p_lng: lastLng });
+    if (error) { jobError(error.message); return; }
+    const list = data || [];
+    $('availCount').textContent = String(list.length);
+    if (
+      autoAccept &&
+      !isClaiming &&
+      activeJobCount === 0 &&
+      watchId !== null &&
+      lastLat !== null &&
+      lastLng !== null &&
+      document.visibilityState === 'visible' &&
+      list.length > 0
+    ) {
+      const sorted = [...list].sort((a, b) => (a.away_km ?? 9999) - (b.away_km ?? 9999));
+      const nearest = sorted[0];
+      if (nearest && nearest.away_km != null && Number(nearest.away_km) <= AUTO_RADIUS_KM) {
+        isClaiming = true;
+        autoMsg('Auto-accepting nearest booking ' + nearest.tracking_code + ' (' + nearest.away_km + ' km away)…');
+        const { error: claimErr } = await db.rpc('claim_order', { p_order_id: nearest.id });
+        isClaiming = false;
+        if (!claimErr) {
+          beep();
+          autoMsg('Auto-accepted ' + nearest.tracking_code + '!');
+          await refreshAll();
+          return;
+        } else {
+          autoMsg('Auto-accept skipped: ' + claimErr.message);
+        }
+      }
+    }
+    if (list.length) {
+      const { data: tips } = await db.rpc('get_open_tips', { p_ids: list.map((o) => o.id) });
+      openTips = Object.fromEntries((tips || []).map((t) => [t.id, t]));
+    }
+    const ids = new Set(list.map((o) => o.id));
+    if (knownAvailIds !== null && list.some((o) => !knownAvailIds.has(o.id))) beep();
+    knownAvailIds = ids;
+    const box = $('availableJobs');
+    box.replaceChildren();
+    if (!list.length) {
+      box.append(h('div', { class: 'card muted' }, 'No new bookings matching your vehicle or credit right now. Checking automatically…'));
+      return;
+    }
+    list.forEach((o) => box.append(availableCard(o)));
+  }
+
+  let openTips = {};   // tips on open bookings, shown before accepting
+
+  function availableCard(o) {
+    const away = o.away_km != null ? ' · ' + o.away_km + ' km away' : '';
+    const payerTag = o.fee_payer === 'recipient' ? ' · Fee by Recipient' : ' · Fee by Sender';
+    const trip = (o.distance_km != null ? o.distance_km + ' km trip · ' : '') + peso(o.delivery_fee) + ' (' + String(o.payment_method).toUpperCase() + payerTag + ')';
+    const offer = openTips[o.id];
+    const tip = offer ? Number(offer.tip_amount) : 0;
+    const btn = h('button', {
+      class: 'accept',
+      type: 'button',
+      style: 'margin-top:10px',
+      onclick: async () => {
+        btn.disabled = true;
+        btn.textContent = 'Accepting…';
+        const { error } = await db.rpc('claim_order', { p_order_id: o.id });
+if (error) {
+  alert(error.code === '23505'
+    ? 'Finish your current delivery before accepting another.'
+    : error.message);
+}
+await refreshAll();
+      }
+    }, 'Accept job');
+    return h('div', { class: 'card avail' },
+      h('div', { class: 'top' },
+        h('div', {},
+          h('strong', {}, o.tracking_code),
+          copyBtn(o.tracking_code),
+          ' ',
+          h('span', { class: 'badge veh' }, VEH[o.vehicle_type] || o.vehicle_type || 'Motorcycle')
+        ),
+        h('span', { class: 'badge booked' }, 'New' + away)),
+      h('div', { class: 'line' }, h('strong', {}, 'Pickup: '), o.pickup_address, copyBtn(o.pickup_address)),
+      h('div', { class: 'line' }, h('strong', {}, 'Drop-off: '), o.dropoff_address, copyBtn(o.dropoff_address)),
+      h('div', { class: 'line muted' }, h('strong', {}, 'Details: '), o.parcel_description, ' (', o.parcel_size, ') · ', trip),
+      tip > 0 ? h('div', { class: 'line' }, h('strong', {}, 'Tip: ' + peso(tip) + ' by ' + TIP_BY[offer.tip_method]), ' (yours in full)') : null,
+      btn);
+  }
+
+  function toLatLng(lat, lng) {
+    const a = Number(lat), b = Number(lng);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
+    if (Math.abs(a) > 90 || Math.abs(b) > 180) return null;
+    return [a, b];
+  }
+
+  async function fetchRoadRoute(points) {
+    const valid = points.filter(Boolean);
+    if (valid.length < 2) return null;
+    const coords = valid.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    try {
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      const geom = json.routes && json.routes[0] && json.routes[0].geometry && json.routes[0].geometry.coordinates;
+      return Array.isArray(geom) && geom.length >= 2 ? geom.map(([lng, lat]) => [lat, lng]) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function renderJobMap(o, mapDiv) {
+    if (typeof L === 'undefined') { mapDiv.hidden = true; return; }
+    const pLL = toLatLng(o.pickup_lat, o.pickup_lng);
+    const dLL = toLatLng(o.dropoff_lat, o.dropoff_lng);
+    const rLL = toLatLng(lastLat, lastLng);
+    if (!pLL && !dLL && !rLL) { mapDiv.hidden = true; return; }
+
+    const map = L.map(mapDiv);
+    const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    });
+    let fallbackAdded = false;
+    esri.on('tileerror', () => {
+      if (fallbackAdded) return;
+      fallbackAdded = true;
+      map.removeLayer(esri);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      }).addTo(map);
+    });
+    esri.addTo(map);
+
+    const pts = [];
+    const addPin = (ll, color, label) => {
+      if (!ll) return;
+      L.circleMarker(ll, { radius: 9, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+        .bindTooltip(label).addTo(map);
+      pts.push(ll);
+    };
+
+    addPin(pLL, '#0b6e4f', 'Sender (Pickup)');
+    addPin(dLL, '#b3261e', 'Receiver (Drop-off)');
+    addPin(rLL, '#1a56db', 'You (Rider)');
+
+    const waypoints = rLL
+      ? (o.status === 'picked_up' ? [rLL, dLL] : [rLL, pLL, dLL]).filter(Boolean)
+      : [pLL, dLL].filter(Boolean);
+
+    if (waypoints.length >= 2) {
+      const route = await fetchRoadRoute(waypoints);
+      if (route) {
+        L.polyline(route, { color: '#1a56db', weight: 4, opacity: 0.8 }).addTo(map);
+      } else {
+        L.polyline(waypoints, { color: '#1a56db', weight: 3, opacity: 0.6, dashArray: '6, 8' }).addTo(map);
+      }
+    }
+
+    requestAnimationFrame(() => {
+      map.invalidateSize();
+      if (pts.length === 1) map.setView(pts[0], 16);
+      else if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [28, 28], maxZoom: 17 });
+    });
+  }
+
+  async function loadJobs() {
+    jobError('');
+    const { data, error } = await db
+      .from('orders')
+      .select('*')
+      .eq('rider_id', user.id)
+      .in('status', ['assigned', 'picked_up'])
+      .order('created_at', { ascending: true });
+    if (error) { jobError(error.message); return; }
+    const box = $('jobs');
+    box.replaceChildren();
+    const list = data || [];
+    activeJobCount = list.length;
+    if (!list.length) {
+      box.append(h('div', { class: 'card muted' }, 'No active deliveries right now.'));
+      return;
+    }
+    list.forEach((o) => {
+      const next = o.status === 'assigned' ? 'picked_up' : 'delivered';
+      const parcel = o.parcel_description + ' (' + o.parcel_size +
+        (o.parcel_weight_kg ? ', ' + o.parcel_weight_kg + ' kg' : '') +
+        (o.is_fragile ? ', FRAGILE' : '') + ')';
+      const collect = [];
+      const payer = o.fee_payer || 'sender';
+      if (o.payment_method === 'cash') {
+        if (payer === 'sender') {
+          collect.push('Collect fee at PICKUP: ' + peso(o.delivery_fee));
+        } else {
+          collect.push('Collect fee at DROP-OFF: ' + peso(o.delivery_fee));
+        }
+      }
+      const tip = Number(o.tip_amount || 0);
+      if (o.payment_method === 'cash') {
+      } else {
+        collect.push('Receive by ' + (o.payment_method === 'maya' ? 'Maya' : 'GCash') + ' from the sender at PICKUP: fee ' + peso(o.delivery_fee));
+      }
+      if (tip > 0) {
+        collect.push(o.tip_status !== 'pledged' ? 'Tip ' + peso(tip) + ' by ' + TIP_BY[o.tip_method] + ': ' + TIP_STATE[o.tip_status]
+          : o.tip_method === 'cash' ? 'Collect your tip at PICKUP: ' + peso(tip) + ' in cash'
+          : 'Your tip at PICKUP: ' + peso(tip) + ' by ' + TIP_BY[o.tip_method] + ' (show the sender your QR)');
+      }
+      const askTip = tip > 0 && o.tip_status === 'pledged';
+      if (Number(o.rolled_over_penalty) > 0) collect.push('Collect unpaid cancellation fee in cash at PICKUP: ' + peso(o.rolled_over_penalty) + ' (deducted from your credit on delivery)');
+      if (Number(o.cod_amount) > 0) collect.push('Collect item COD at DROP-OFF: ' + peso(o.cod_amount));
+      const hasCoords = (o.pickup_lat && o.pickup_lng) || (o.dropoff_lat && o.dropoff_lng);
+      const mapDiv = h('div', { class: 'job-map' });
+      const legend = hasCoords ? h('div', { class: 'map-legend' },
+        h('span', {}, h('i', { class: 'dot', style: 'background:#1a56db' }), ' You'),
+        h('span', {}, h('i', { class: 'dot', style: 'background:#0b6e4f' }), ' Sender'),
+        h('span', {}, h('i', { class: 'dot', style: 'background:#b3261e' }), ' Receiver')
+      ) : null;
+
+      const navBtns = hasCoords ? h('div', { class: 'nav-row' },
+        o.pickup_lat && o.pickup_lng
+          ? h('a', { class: 'nav-btn', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&destination=${o.pickup_lat},${o.pickup_lng}` }, 'Navigate to Sender')
+          : null,
+        o.dropoff_lat && o.dropoff_lng
+          ? h('a', { class: 'nav-btn', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&destination=${o.dropoff_lat},${o.dropoff_lng}` }, 'Navigate to Receiver')
+          : null
+      ) : null;
+
+      box.append(
+        h('div', { class: 'card' },
+          h('div', { class: 'top' },
+            h('div', {}, h('strong', {}, o.tracking_code), copyBtn(o.tracking_code), ' ', h('span', { class: 'badge veh' }, VEH[o.vehicle_type] || o.vehicle_type || 'Motorcycle')),
+            h('span', { class: 'badge ' + o.status }, LABEL[o.status] || o.status)
+          ),
+          h('div', { class: 'line big' }, h('strong', {}, 'Pickup: '), o.sender_name, ' ', tel(o.sender_phone),
+            h('div', { class: 'muted' }, o.pickup_address + (o.pickup_notes ? ' (' + o.pickup_notes + ')' : ''), copyBtn(o.pickup_address))
+          ),
+          h('div', { class: 'line big' }, h('strong', {}, 'Drop-off: '), o.recipient_name, ' ', tel(o.recipient_phone),
+            h('div', { class: 'muted' }, o.dropoff_address + (o.dropoff_notes ? ' (' + o.dropoff_notes + ')' : ''), copyBtn(o.dropoff_address))
+          ),
+          h('div', { class: 'line' }, h('strong', {}, 'Parcel: '), parcel),
+          collect.length ? h('div', { class: 'note' }, collect.join(' · ')) : null,
+          hasCoords ? mapDiv : null,
+          legend,
+          navBtns,
+          o.status !== 'assigned' ? null
+            : o.arrived_pickup_at
+              ? h('div', { class: 'note' }, 'Arrived at pickup ' + new Date(o.arrived_pickup_at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) +
+                  '. If the sender does not respond after 5 minutes, call 09981809349.')
+              : h('button', { type: 'button', style: 'margin-top:10px', onclick: () => arrived(o) }, 'Arrived at pickup'),
+          // a tipped booking is picked up by answering whether the tip arrived
+          askTip && o.status === 'assigned' ? null
+            : h('button', { class: 'primary', type: 'button', style: 'margin-top:10px', onclick: () => advance(o, next) },
+                next === 'picked_up' ? 'Picked up' : 'Delivered'),
+          askTip ? h('button', { class: o.status === 'assigned' ? 'primary' : '', type: 'button', style: 'margin-top:10px',
+              onclick: () => answerTip(o, true) }, o.status === 'assigned' ? 'Picked up \u00b7 tip received' : 'Tip received') : null,
+          askTip ? h('button', { type: 'button', style: 'margin-top:10px', onclick: () => answerTip(o, false) },
+              o.status === 'assigned' ? 'Picked up \u00b7 tip NOT received' : 'Tip not received') : null
+        )
+      );
+
+      if (hasCoords) renderJobMap(o, mapDiv);
+    });
+  }
+
+  async function arrived(o) {
+    if (!confirm('Are you at the pickup point now?')) return;
+    const { error } = await db.rpc('rider_arrived', { p_order: o.id });
+    if (error) alert(error.message);
+    await refreshAll();
+  }
+
+  /* Tips */
+  const TIP_BY = { cash: 'cash', gcash: 'GCash', maya: 'Maya' };
+  const TIP_STATE = { pledged: 'not yet answered', received: 'received', not_received: 'not received' };
+
+  async function answerTip(o, received) {
+    const what = peso(Number(o.tip_amount)) + ' tip by ' + TIP_BY[o.tip_method];
+    let reference = null;
+    if (received && o.tip_method !== 'cash') {
+      reference = prompt('Check your ' + TIP_BY[o.tip_method] + ' first. Did the ' + what + ' arrive?\nReference number (optional). Press Cancel if you have not checked.', '');
+      if (reference === null) return;
+    } else if (!confirm((received ? 'Confirm you received the ' : 'Report that you did NOT receive the ') + what + '?' +
+        (o.status === 'assigned' ? '\nThe parcel will be marked as picked up.' : ''))) return;
+    const { error } = await db.rpc('rider_confirm_tip', { p_order: o.id, p_received: received, p_reference: reference });
+    if (error) { alert(error.message); await refreshAll(); return; }
+    if (o.status === 'assigned') await advance(o, 'picked_up');
+    else await refreshAll();
+    if ($('tipHistory').open) await loadTipHistory();
+  }
+
+  async function loadTipHistory() {
+    if (!user) return;
+    const box = $('tipList');
+    const { data, error } = await db.from('orders')
+      .select('tracking_code, created_at, status, tip_amount, tip_method, tip_status, tip_reference')
+      .eq('rider_id', user.id).gt('tip_amount', 0)
+      .order('created_at', { ascending: false }).limit(1000);
+    if (error) { box.replaceChildren(h('div', { class: 'msg' }, error.message)); return; }
+    const rows = data || [];
+    const got = rows.filter((o) => o.tip_status === 'received' && o.status !== 'cancelled');
+    const total = got.reduce((sum, o) => sum + Number(o.tip_amount), 0);
+    const state = (o) => o.status === 'cancelled'
+      ? (o.tip_status === 'received' ? 'cancelled: return it to the sender' : 'cancelled, no tip due')
+      : TIP_STATE[o.tip_status];
+    box.replaceChildren(
+      h('div', { class: 'line' }, h('strong', {}, 'Total received: ' + peso(total)), ' (' + got.length + (got.length === 1 ? ' tip)' : ' tips)')),
+      ...(rows.length ? rows.map((o) => h('div', { class: 'line' },
+          h('strong', {}, o.tracking_code), ' \u00b7 ' + peso(Number(o.tip_amount)) + ' by ' + TIP_BY[o.tip_method],
+          h('div', { class: 'muted' }, new Date(o.created_at).toLocaleDateString('en-PH', { dateStyle: 'medium' }) + ' \u00b7 ' + state(o) +
+            (o.tip_reference ? ' \u00b7 ref ' + o.tip_reference : ''))))
+        : [h('div', { class: 'muted line' }, 'No tips yet.')]));
+  }
+  $('tipHistory').addEventListener('toggle', () => { if ($('tipHistory').open) loadTipHistory(); });
+
+  async function advance(o, next) {
+    if (next === 'delivered' && !confirm('Confirm this parcel was delivered?')) return;
+    const { data, error } = await db.rpc('rider_update_status', { p_order: o.id, p_status: next });
+    if (error) {
+      alert(error.message);
+      return;
+    }
+    if (next === 'delivered' && data && typeof data === 'object') {
+      if (data.new_credit_balance != null) {
+        $('displayCreditBalance').textContent = peso(Number(data.new_credit_balance));
+      }
+      if (data.commission_deducted != null) {
+        alert('Delivered! 20% commission deducted: ' + peso(Number(data.commission_deducted)) +
+          (Number(data.penalty_deducted) > 0 ? '\nCancellation fee you collected, also deducted: ' + peso(Number(data.penalty_deducted)) : '') +
+          (Number(o.tip_amount) > 0 ? '\nTip ' + peso(Number(o.tip_amount)) + ' by ' + TIP_BY[o.tip_method] + ' (no commission). See My tips.' : '') +
+          '\nRemaining Credit Balance: ' + peso(Number(data.new_credit_balance ?? 0)));
+      }
+    }
+    await refreshAll();
+  }
+
+  async function requestWake() {
+    if (wakeLock && !wakeLock.released) return;
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* optional */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    resumeHeartbeat();
+  });
+
+  function startSharing() {
+    if (!navigator.geolocation) { locMsg('This browser cannot share location.'); return; }
+    watchId = navigator.geolocation.watchPosition(async (pos) => {
+      lastLat = pos.coords.latitude;
+      lastLng = pos.coords.longitude;
+      const now = Date.now();
+      if (now - lastSent < 15000) return;
+      lastSent = now;
+      const { error } = await db.rpc('rider_update_location', { p_lat: lastLat, p_lng: lastLng });
+      locMsg(error ? 'Could not send location: ' + error.message : 'Location sent ' + new Date().toLocaleTimeString('en-PH'));
+    }, (err) => {
+      locMsg('Location problem: ' + err.message);
+      stopSharing();
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    $('shareBtn').textContent = 'Share location: ON';
+    $('shareBtn').className = 'primary';
+    locMsg('Waiting for GPS…');
+    requestWake();
+  }
+
+  function stopSharing() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    if (autoAccept) setAutoAccept(false);
+    $('shareBtn').textContent = 'Share location: OFF';
+    $('shareBtn').className = '';
+  }
+
+  $('shareBtn').addEventListener('click', () => { if (watchId === null) startSharing(); else { stopSharing(); locMsg(''); } });
+
+  (async () => {
+    if (isRecovering) {
+      openResetView();
+      return;
+    }
+    const { data } = await db.auth.getSession();
+    if (data && data.session && !isRecovering) await enter(data.session.user);
+    else showView('login');
+  })();
+</script>
+</body>
+</html>

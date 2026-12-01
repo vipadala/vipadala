@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>PadalaKo — Book a Delivery</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #f2f8fc;
+    --card: #ffffff;
+    --input-bg: #ffffff;
+    --ink: #0f2942;
+    --muted: #475569;
+    --line: #cbdce8;
+    --input-line: #94b8d0;
+    --brand: #0369a1;
+    --brand-hover: #075985;
+    --brand-accent: #0284c7;
+    --brand-soft: #e0f2fe;
+    --brand-border: #bae6fd;
+    --prefix-bg: #e8f1f8;
+    --err: #b3261e;
+    --err-bg: #fdecea;
+    --logo-padala: #0f2942;
+    --logo-ko: #0284c7;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1622;
+      --card: #122334;
+      --input-bg: #0e1c2b;
+      --ink: #f0f9ff;
+      --muted: #94a3b8;
+      --line: #1e354d;
+      --input-line: #2b4866;
+      --brand: #0284c7;
+      --brand-hover: #0369a1;
+      --brand-accent: #38bdf8;
+      --brand-soft: #0c2d48;
+      --brand-border: #1d4ed8;
+      --prefix-bg: #162b40;
+      --err: #f87171;
+      --err-bg: #3b1214;
+      --logo-padala: #f0f9ff;
+      --logo-ko: #38bdf8;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .brand-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 14px; }
+  .brand-header svg { height:38px; width:auto; display:block; }
+  h1 { font-size:1.4rem; margin:8px 0 16px; color:var(--ink); }
+  fieldset { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:0 0 14px; padding:12px 14px 14px; }
+  legend { font-weight:600; padding:0 6px; color:var(--ink); }
+  label { display:block; font-size:.9rem; color:var(--muted); margin-top:10px; }
+  input, select, textarea, button { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--input-line); border-radius:8px; background:var(--input-bg); color:var(--ink); }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--brand-accent); box-shadow:0 0 0 3px rgba(2,132,199,.22); }
+  textarea { min-height:64px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .veh-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:6px; }
+  .veh-btn { text-align:left; padding:10px; border:2px solid var(--line); border-radius:10px; background:var(--input-bg); cursor:pointer; }
+  .veh-btn.active { border-color:var(--brand); background:var(--brand-soft); }
+  .veh-btn strong { display:block; font-size:.92rem; color:var(--ink); }
+  .veh-btn span { display:block; font-size:.75rem; color:var(--muted); margin-top:2px; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--ink); font-size:1rem; }
+  .check input { width:auto; }
+  .hint { font-size:.8rem; color:var(--muted); margin-top:4px; }
+  .phone { display:flex; }
+  .phone .prefix { display:flex; align-items:center; padding:0 12px; border:1px solid var(--input-line); border-right:0; border-radius:8px 0 0 8px; background:var(--prefix-bg); color:var(--muted); font-weight:600; }
+  .phone input { border-radius:0 8px 8px 0; }
+  @media (max-width:420px) { .row.addr { grid-template-columns:1fr; gap:0; } .veh-grid { grid-template-columns:1fr; } }
+  .quote { display:flex; justify-content:space-between; align-items:center; background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:10px; padding:12px 14px; margin-bottom:14px; font-weight:600; color:var(--ink); }
+  button.primary { background:var(--brand); color:#fff; border:0; font-weight:600; padding:14px; cursor:pointer; }
+  button.primary:hover:not(:disabled) { background:var(--brand-hover); }
+  button.primary:disabled { opacity:.6; cursor:wait; }
+  button.secondary { background:var(--brand-soft); color:var(--brand); border:1px solid var(--brand-border); font-weight:600; padding:8px 10px; font-size:.85rem; margin-top:8px; cursor:pointer; }
+  .msg { border-radius:10px; padding:12px 14px; margin:14px 0; }
+  .msg.ok { background:var(--brand-soft); border:1px solid var(--brand-border); }
+  .msg.err { background:var(--err-bg); color:var(--err); }
+  .code { font-size:1.5rem; letter-spacing:.08em; font-weight:700; color:var(--brand); }
+  ul.timeline { list-style:none; padding:0; margin:10px 0 0; }
+  ul.timeline li { padding:6px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
+  #map, #bookMap { width:100%; height:280px; border-radius:10px; margin-top:12px; z-index:0; border:1px solid var(--line); }
+  .map-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:.78rem; color:var(--muted); margin-top:8px; }
+  .map-legend span { display:inline-flex; align-items:center; gap:5px; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .rider-card { display:flex; align-items:center; gap:12px; background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:10px; padding:10px 12px; margin-top:10px; }
+  .rider-card img { width:58px; height:58px; border-radius:50%; object-fit:cover; border:2px solid var(--brand); background:#fff; flex-shrink:0; }
+  .rider-card .rc-tag { font-size:.72rem; font-weight:700; color:var(--brand); text-transform:uppercase; letter-spacing:.04em; }
+  .rider-card .rc-name { font-size:1.05rem; font-weight:700; color:var(--ink); }
+  .rider-card .rc-meta { font-size:.86rem; color:var(--muted); }
+  .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .auth-tab { padding:10px; border:2px solid var(--line); border-radius:8px; background:var(--input-bg); color:var(--ink); font-weight:600; cursor:pointer; text-align:center; }
+  .auth-tab.active { border-color:var(--brand); background:var(--brand-soft); color:var(--brand); }
+  .user-bar { display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:.88rem; }
+  .user-bar button { width:auto; padding:6px 12px; margin:0; }
+  .brand-header { justify-content:flex-start; position:relative; }
+  .menu-btn { width:44px; height:44px; padding:0; font-size:1.35rem; line-height:1; flex-shrink:0; cursor:pointer; }
+  .menu { position:absolute; top:50px; left:0; z-index:1000; width:220px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+  .menu button { text-align:left; border:0; background:transparent; cursor:pointer; font-weight:600; }
+  .menu button:hover, .menu button.active { background:var(--brand-soft); }
+  .tabs { display:grid; grid-template-columns:repeat(3, 1fr); border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; color:var(--muted); font-weight:600; padding:10px 4px; cursor:pointer; }
+  .tabs button.active { color:var(--brand-accent); border-bottom-color:var(--brand-accent); }
+  .order-card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .order-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .status-pill { font-size:.76rem; font-weight:700; padding:2px 9px; border-radius:999px; background:var(--brand-soft); color:var(--brand-accent); white-space:nowrap; }
+  .stop { display:flex; gap:8px; margin-top:8px; font-size:.9rem; }
+  .stop .dot { margin-top:6px; flex-shrink:0; }
+  .order-bottom { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; border-top:1px solid var(--line); padding-top:10px; }
+  .order-bottom button { width:auto; margin:0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header class="brand-header" aria-label="PadalaKo">
+    <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" hidden>&#9776;</button>
+    <nav id="menu" class="menu" hidden>
+      <button type="button" data-view="book">Book a Delivery</button>
+      <button type="button" data-view="orders">Orders</button>
+      <button type="button" data-view="help">Help Center</button>
+      <button type="button" data-view="policy">Cancellation Policy</button>
+    </nav>
+       <svg viewBox="0 0 265 56" role="img" aria-label="PadalaKo Logo">
+      <defs>
+        <linearGradient id="pkPinGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0ea5e9"/>
+          <stop offset="100%" stop-color="#0369a1"/>
+        </linearGradient>
+      </defs>
+      <!-- Speed trails -->
+      <rect x="2" y="16" width="11" height="3.2" rx="1.6" fill="#0284c7"/>
+      <rect x="0" y="24" width="14" height="3.2" rx="1.6" fill="#0284c7"/>
+      <rect x="3" y="32" width="10" height="3.2" rx="1.6" fill="#0284c7"/>
+      <!-- Location Pin -->
+      <path d="M35 4C23.4 4 14 13.2 14 24.6C14 38.5 35 53 35 53C35 53 56 38.5 56 24.6C56 13.2 46.6 4 35 4Z" fill="url(#pkPinGrad)"/>
+      <!-- Parcel Cube Inside Pin -->
+      <polygon points="35,13 45,18.5 35,24 25,18.5" fill="#ffffff"/>
+      <polygon points="25,18.5 35,24 35,35.5 25,30" fill="#e0f2fe"/>
+      <polygon points="45,18.5 35,24 35,35.5 45,30" fill="#bae6fd"/>
+      <line x1="30" y1="15.7" x2="40" y2="21.2" stroke="#0369a1" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Wordmark -->
+      <text x="66" y="37" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="800" letter-spacing="-0.6">
+        <tspan fill="var(--logo-padala)">Padala</tspan><tspan fill="var(--logo-ko)">Ko</tspan>
+      </text>
+    </svg>
+
+  </header>
+
+  <!-- REGISTRATION & SIGN IN GATE -->
+  <section id="authSection">
+    <h1>Sign In / Register</h1>
+    <fieldset>
+      <legend>Verify your account</legend>
+      <div class="hint">Register or sign in as a Sender or Receiver using your email or mobile number. We will send a one-time password (OTP) to verify.</div>
+
+      <label for="authRole">I am a *</label>
+      <select id="authRole">
+        <option value="sender">Sender</option>
+        <option value="receiver">Receiver</option>
+      </select>
+
+      <label for="authFullName">Full Name (required for new registration)</label>
+      <input id="authFullName" autocomplete="name" placeholder="e.g. Juan Dela Cruz">
+
+      <label>Verification Method *</label>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-method="email">Email OTP</button>
+        <button type="button" class="auth-tab" data-method="sms">Mobile SMS OTP</button>
+      </div>
+
+      <div id="emailInputWrap">
+        <label for="authEmail">Email address *</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
+      </div>
+
+      <div id="phoneInputWrap" hidden>
+        <label for="authPhone">Mobile number *</label>
+        <div class="phone">
+          <span class="prefix">+63</span>
+          <input id="authPhone" type="tel" inputmode="numeric" placeholder="9171234567">
+        </div>
+      </div>
+
+      <button id="sendOtpBtn" type="button" class="primary" style="margin-top:14px">Send OTP</button>
+
+      <div id="otpVerifyWrap" hidden style="margin-top:14px; border-top:1px solid var(--line); padding-top:12px;">
+        <label for="otpCode">Enter 6-digit OTP *</label>
+        <input id="otpCode" type="text" inputmode="numeric" maxlength="6" placeholder="123456">
+        <button id="verifyOtpBtn" type="button" class="primary" style="margin-top:10px">Verify &amp; Continue</button>
+        <button id="resendOtpBtn" type="button" class="secondary">Resend OTP</button>
+      </div>
+
+      <div id="authMsg" class="msg" hidden></div>
+    </fieldset>
+  </section>
+
+  <!-- MAIN APPLICATION CONTENT (SHOWN AFTER SIGN IN) -->
+  <div id="appContent" hidden>
+    <div class="user-bar">
+      <div>
+        Signed in as <strong id="userIdentity"></strong>
+        <span class="hint" id="userRoleBadge" style="display:block; margin-top:2px;"></span>
+      </div>
+      <button id="logoutBtn" type="button" class="secondary">Sign out</button>
+    </div>
+
+    <div id="bookView">
+    <h1>Book a Delivery</h1>
+
+    <div id="locNote" class="msg err" hidden>Could not load the province, city and barangay lists. Please type them instead.</div>
+
+    <form id="bookForm" novalidate>
+      <fieldset>
+        <legend>Sender / pickup</legend>
+        <label for="senderName">Sender name *</label>
+        <input id="senderName" required autocomplete="name">
+        <label for="senderPhone">Sender mobile number *</label>
+        <div class="phone">
+          <span class="prefix">+63</span>
+          <input id="senderPhone" type="tel" required autocomplete="tel-national" inputmode="numeric" placeholder="9171234567">
+        </div>
+        <label for="pickupLine">House / Flat No., Subdivision, Street *</label>
+        <input id="pickupLine" required autocomplete="address-line1" placeholder="e.g. #123 Purok 4, Sunrise Subd., Rizal St.">
+        <div class="row addr">
+          <div>
+            <label for="pickupProvince">Province / NCR *</label>
+            <select id="pickupProvince"><option value="">Loading…</option></select>
+            <input id="pickupProvinceTxt" placeholder="Province / NCR" hidden>
+          </div>
+          <div>
+            <label for="pickupCity">Town / City *</label>
+            <select id="pickupCity" disabled><option value="">Select province first</option></select>
+            <input id="pickupCityTxt" placeholder="Town / city" hidden>
+          </div>
+        </div>
+        <label for="pickupBarangay">Barangay</label>
+        <select id="pickupBarangay" disabled><option value="">Select town / city first</option></select>
+        <input id="pickupBarangayTxt" placeholder="Barangay (optional)" hidden>
+        <label for="pickupNotes">Pickup notes</label>
+        <input id="pickupNotes" placeholder="Landmark, gate code, etc.">
+      </fieldset>
+
+      <fieldset>
+        <legend>Recipient / drop-off</legend>
+        <label for="recipientName">Recipient name *</label>
+        <input id="recipientName" required>
+        <label for="recipientPhone">Recipient mobile number *</label>
+        <div class="phone">
+          <span class="prefix">+63</span>
+          <input id="recipientPhone" type="tel" required inputmode="numeric" placeholder="9171234567">
+        </div>
+        <div class="hint">The recipient receives status updates on this number.</div>
+        <label for="dropoffLine">House / Flat No., Subdivision, Street *</label>
+        <input id="dropoffLine" required autocomplete="off" placeholder="e.g. Unit 5B, Green Building, Casanas St.">
+        <div class="row addr">
+          <div>
+            <label for="dropoffProvince">Province / NCR *</label>
+            <select id="dropoffProvince"><option value="">Loading…</option></select>
+            <input id="dropoffProvinceTxt" placeholder="Province / NCR" hidden>
+          </div>
+          <div>
+            <label for="dropoffCity">Town / City *</label>
+            <select id="dropoffCity" disabled><option value="">Select province first</option></select>
+            <input id="dropoffCityTxt" placeholder="Town / city" hidden>
+          </div>
+        </div>
+        <label for="dropoffBarangay">Barangay</label>
+        <select id="dropoffBarangay" disabled><option value="">Select town / city first</option></select>
+        <input id="dropoffBarangayTxt" placeholder="Barangay (optional)" hidden>
+        <label for="dropoffNotes">Drop-off notes</label>
+        <input id="dropoffNotes" placeholder="Landmark, who to ask for, etc.">
+      </fieldset>
+
+      <fieldset>
+        <legend>Vehicle &amp; parcel</legend>
+        <label>Vehicle category *</label>
+        <input type="hidden" id="vehicleType" value="motorcycle">
+        <div class="veh-grid" id="vehGrid">
+          <button type="button" class="veh-btn active" data-veh="motorcycle">
+            <strong>Motorcycle</strong>
+            <span>Up to 20 kg · ₱50 base</span>
+          </button>
+          <button type="button" class="veh-btn" data-veh="car">
+            <strong>Car / Sedan</strong>
+            <span>Up to 200 kg · ₱100 base</span>
+          </button>
+          <button type="button" class="veh-btn" data-veh="van">
+            <strong>Van / L300</strong>
+            <span>Up to 1,000 kg · ₱280 base</span>
+          </button>
+        </div>
+
+        <label for="parcelDescription">What are you sending? *</label>
+        <input id="parcelDescription" required placeholder="e.g. Documents, Clothes, Box of food">
+        <div class="row">
+          <div>
+            <label for="size">Size *</label>
+            <select id="size" required>
+              <option value="small">Small (envelope / shoebox)</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </div>
+          <div>
+            <label for="weight">Weight (kg) *</label>
+            <input id="weight" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" required placeholder="e.g. 1.5">
+          </div>
+        </div>
+        <label class="check"><input id="fragile" type="checkbox"> Fragile</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Payment</legend>
+        <label for="feePayer">Who will pay the delivery fee? *</label>
+        <select id="feePayer" required>
+          <option value="">Select who will pay…</option>
+          <option value="sender">Sender (at pickup / online)</option>
+          <option value="recipient">Recipient (cash upon drop-off)</option>
+        </select>
+
+        <label for="payMethod">How will the delivery fee be paid?</label>
+        <select id="payMethod">
+          <option value="cash">Cash to the rider</option>
+          <option value="gcash">GCash</option>
+          <option value="maya">Maya</option>
+        </select>
+        <div id="payToRider" class="hint" hidden></div>
+
+        <div id="tipBox" hidden>
+          <label for="tip">Tip for your rider (optional)</label>
+          <select id="tip">
+            <option value="0">No tip</option>
+            <option value="25">₱25</option>
+            <option value="50">₱50</option>
+            <option value="100">₱100</option>
+          </select>
+          <div id="tipMethodBox" hidden>
+            <label for="tipMethod">How will you pay the tip?</label>
+            <select id="tipMethod">
+              <option value="cash">Cash</option>
+              <option value="gcash">GCash</option>
+              <option value="maya">Maya</option>
+            </select>
+          </div>
+          <div id="tipHint" class="hint">The whole tip goes to your rider. No tip is due if the booking is cancelled before pickup.</div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Delivery fee &amp; route map</legend>
+        <div class="hint">We find both addresses on the map and measure the road distance. Fill in both addresses and parcel details first.</div>
+        <button id="calcBtn" type="button" style="margin-top:10px">Calculate delivery fee</button>
+        <div class="hint" style="font-size:.75rem; font-style:italic; margin-top:6px">The customer must shoulder any applicable toll fees, parking fees, or other miscellaneous charges incurred during the trip.</div>
+        <div id="calcMsg" class="hint" style="margin-top:10px"></div>
+        <div id="calcDetail"></div>
+        <div id="bookMapWrap" hidden>
+          <div class="hint" style="margin-top:8px">Drag the <strong>Pickup</strong> or <strong>Drop-off</strong> pin to fine-tune the exact spot, then click <strong>Recalculate with pinned spots</strong>.</div>
+          <div id="bookMap"></div>
+          <div class="map-legend">
+            <span><i class="dot" style="background:#0b6e4f"></i> Pickup (draggable)</span>
+            <span><i class="dot" style="background:#b3261e"></i> Drop-off (draggable)</span>
+            <span><i class="dot" style="background:#0b6e4f;opacity:.6"></i> Route</span>
+          </div>
+          <button id="recalcPinsBtn" type="button" class="secondary" hidden>Recalculate with pinned spots</button>
+        </div>
+      </fieldset>
+
+      <div class="quote"><span>Delivery fee (<span id="quoteVehLabel">Motorcycle</span>)</span><span id="quote">—</span></div>
+      <div id="tipTotal" class="quote" hidden></div>
+
+      <div id="feeNotice" class="msg err" hidden></div>
+      <div id="error" class="msg err" role="alert" hidden></div>
+      <div class="hint" style="margin-bottom:8px">By booking, you agree to the <a href="#" id="policyLink" style="color:var(--brand-accent);font-weight:600">Cancellation &amp; No-Show Policy</a>.</div>
+      <button id="submitBtn" class="primary" type="submit">Book delivery</button>
+    </form>
+
+    <div id="success" class="msg ok" hidden>
+      <div>Booked. Your tracking code:</div>
+      <div class="code" id="successCode"></div>
+      <div id="successFee"></div>
+      <div class="hint">Save this code. Share it with the recipient so they can track too.</div>
+    </div>
+
+    <fieldset style="margin-top:22px">
+      <legend>Track a delivery</legend>
+      <label for="trackCode">Tracking code</label>
+      <input id="trackCode" autocapitalize="characters" placeholder="e.g. 1A2B3C4D5E">
+      <button id="trackBtn" type="button" style="margin-top:10px">Track</button>
+      <div id="trackResult" class="hint" style="margin-top:10px"></div>
+      <div id="acceptedRiderCard" class="rider-card" hidden>
+        <img id="acceptedRiderPhoto" src="" alt="Rider Photo" hidden>
+        <div>
+          <div class="rc-tag">Assigned Rider</div>
+          <div id="acceptedRiderName" class="rc-name"></div>
+          <div class="rc-meta"><span id="acceptedRiderVehicle"></span> · Plate No.: <strong id="acceptedRiderPlate" style="color:var(--ink)"></strong></div>
+          <div id="acceptedRiderPhoneRow" class="rc-meta" style="margin-top:2px" hidden>Mobile: <a id="acceptedRiderPhone" href="tel:" style="color:var(--brand);font-weight:600;text-decoration:none"></a></div>
+        </div>
+      </div>
+      <div id="riderInfo" class="hint"></div>
+      <div id="map" hidden></div>
+      <div id="trackLegend" class="map-legend" hidden>
+        <span><i class="dot" style="background:#0b6e4f"></i> Pickup</span>
+        <span><i class="dot" style="background:#1a56db"></i> Rider</span>
+        <span><i class="dot" style="background:#b3261e"></i> Drop-off</span>
+      </div>
+      <ul id="timeline" class="timeline"></ul>
+    </fieldset>
+    </div>
+
+    <section id="ordersView" hidden>
+      <h1>Orders</h1>
+      <div class="tabs" id="orderTabs">
+        <button type="button" data-tab="ongoing" class="active">Ongoing</button>
+        <button type="button" data-tab="completed">Completed</button>
+        <button type="button" data-tab="cancelled">Cancelled</button>
+      </div>
+      <div id="orderMsg" class="msg" hidden></div>
+      <div id="orderList"></div>
+      <div class="hint">Showing bookings from the last 6 months.</div>
+    </section>
+
+    <section id="policyView" hidden>
+      <h1>Cancellation &amp; No-Show Policy</h1>
+      <div class="order-card">
+        <strong>How to cancel</strong>
+        <div>Before pickup: open &#9776; &rarr; Orders &rarr; Ongoing and tap <strong>Cancel booking</strong>. After pickup, call or message <a href="tel:09981809349" style="color:var(--brand-accent);font-weight:700">09981809349</a> with your booking ref number.</div>
+      </div>
+      <div class="order-card">
+        <strong>Free cancellation</strong>
+        <ul>
+          <li>Before a rider is assigned.</li>
+          <li>Within 5 minutes after a rider is assigned.</li>
+          <li>When the rider cancels, asks you to cancel, or makes no progress to the pickup point for 15 minutes. If a fee was recorded, contact us and we will waive it.</li>
+        </ul>
+      </div>
+      <div class="order-card">
+        <strong>Fees (all vehicle types)</strong>
+        <ul>
+          <li><strong>Late cancellation:</strong> &#8369;50, more than 5 minutes after a rider is assigned.</li>
+          <li><strong>Sender no-show:</strong> &#8369;50, if the rider arrives at pickup, tries to contact you and waits 5 minutes with no response.</li>
+          <li><strong>Recipient unavailable or refuses the parcel:</strong> after 5 minutes of trying, the parcel goes back to the sender. The sender pays the delivery fee and a return fee of up to the same amount.</li>
+          <li><strong>After pickup:</strong> the booking can no longer be cancelled for free. The full delivery fee applies, plus any return fee.</li>
+        </ul>
+      </div>
+      <div class="order-card">
+        <strong>Paying a fee</strong>
+        <ul>
+          <li>PadalaKo reviews each fee before it is charged.</li>
+          <li>A confirmed fee is added to your next booking. Pay it in cash to the rider at pickup, even if the recipient pays the delivery fee.</li>
+          <li>With 2 unpaid fees (&#8369;100), you cannot book until they are paid.</li>
+          <li>Repeated cancellations with the same rider are reviewed. Arranging cancellations to collect fees may lead to your account being blocked.</li>
+        </ul>
+      </div>
+      <div class="order-card">
+        <strong>Booking limits</strong>
+        <ul>
+          <li>Up to 5 ongoing bookings and 20 bookings a day.</li>
+          <li>A 4th cancellation within 24 hours pauses booking for 24 hours, even if the cancellations were free.</li>
+          <li>Business senders who need more can contact us. We may block accounts used for fake bookings.</li>
+        </ul>
+      </div>
+      <div class="order-card">
+        <strong>Rider tips</strong>
+        <ul>
+          <li>Optional: &#8369;25, &#8369;50 or &#8369;100, only when the sender pays the delivery fee. Chosen at booking and cannot be changed in the app.</li>
+          <li>Paid directly to your rider at pickup by cash, GCash or Maya. The whole tip goes to the rider.</li>
+          <li>PadalaKo records what the rider reports. It does not receive or verify the money, so keep your GCash or Maya receipt.</li>
+          <li>No tip is due if the booking is cancelled before pickup. If you already paid it, the rider returns it.</li>
+          <li>After pickup the rider keeps the tip, even if the parcel has to be returned. Complaints are handled case by case.</li>
+        </ul>
+      </div>
+      <div class="order-card">
+        <strong>Disputes</strong>
+        <div>If you believe a fee is wrong, contact us within 7 days with your booking ref number.</div>
+      </div>
+    </section>
+
+    <section id="helpView" hidden>
+      <h1>Help Center</h1>
+      <div class="order-card">
+        For assistance about your order, please contact <a href="tel:09981809349" style="color:var(--brand-accent);font-weight:700">09981809349</a>
+        via call, SMS, WhatsApp or Viber, with your booking ref number.
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script>
+// own login slot, so a customer sign-in doesn't replace the admin login
+const db = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY,
+  { auth: { storageKey: 'padalako-customer' } });
+const $ = (id) => document.getElementById(id);
+  $('feePayer').addEventListener('change', () => {
+    if ($('feePayer').value === 'recipient') {
+      $('payMethod').value = 'cash';
+      $('payMethod').disabled = true;
+    } else {
+      $('payMethod').disabled = false;
+    }
+  });
+const peso = (n) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+
+  /* Rider tip: offered only when the sender pays */
+  const TIP_BY = { cash: 'cash', gcash: 'GCash', maya: 'Maya' };
+  function tipState(o) {
+    if (o.status === 'cancelled') return o.tip_status === 'received' ? 'booking cancelled, your rider should return it' : 'booking cancelled, no tip due';
+    return { received: 'rider confirmed receipt', not_received: 'rider reported not received' }[o.tip_status] || 'not yet confirmed by rider';
+  }
+  function showTip() {
+    const bySender = $('feePayer').value === 'sender';
+    $('tipBox').hidden = !bySender;
+    if (!bySender) $('tip').value = '0';
+    const method = { gcash: 'GCash', maya: 'Maya' }[$('payMethod').value];
+    $('payToRider').hidden = !(bySender && method);
+    $('payToRider').textContent = method ? 'Send the payment to your rider by ' + method + ' at pickup.' : '';
+    const tip = Number($('tip').value);
+    $('tipMethodBox').hidden = !(bySender && tip > 0);
+    if (!tip) $('tipMethod').value = 'cash';
+    const how = { gcash: 'GCash', maya: 'Maya' }[$('tipMethod').value];
+    $('tipHint').textContent = (tip > 0
+      ? (how ? 'At pickup, ask for your rider\u2019s ' + how + ' QR and send the tip there. ' : 'Hand the cash tip to your rider at pickup. ')
+      : '') + 'The whole tip goes to your rider. No tip is due if the booking is cancelled before pickup.';
+    const fee = Number($('quote').textContent.replace(/[^0-9.]/g, '') || 0);
+    $('tipTotal').hidden = !(tip > 0 && fee > 0);
+    $('tipTotal').replaceChildren(...['Total with ' + peso(tip) + ' tip', peso(fee + tip)].map((t) => {
+      const s = document.createElement('span');
+      s.textContent = t;
+      return s;
+    }));
+  }
+  ['feePayer', 'payMethod', 'tip', 'tipMethod'].forEach((id) => $(id).addEventListener('change', () => setTimeout(showTip, 0)));
+  new MutationObserver(showTip).observe($('quote'), { childList: true, characterData: true, subtree: true });
+const VEH_LABEL = { motorcycle: 'Motorcycle', car: 'Car / Sedan', van: 'Van / L300' };
+const VEH_MAX_KG = { motorcycle: 20, car: 200, van: 1000 };
+const STATUS_LABEL = {
+  booked: 'Booked', assigned: 'Rider assigned', picked_up: 'Picked up/On the way',
+  delivered: 'Delivered', cancelled: 'Cancelled'
+};
+
+function cleanMobile(raw) {
+  let d = String(raw).replace(/[^0-9]/g, '');
+  if (d.length >= 12 && d.startsWith('63')) d = d.slice(2);
+  else if (d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+['senderPhone', 'recipientPhone', 'authPhone'].forEach((id) =>
+  $(id).addEventListener('input', (e) => {
+    const v = cleanMobile(e.target.value);
+    if (e.target.value !== v) e.target.value = v;
+  })
+);
+
+/* =========================================================
+   AUTHENTICATION & REGISTRATION (EMAIL OTP + SMS OTP)
+   ========================================================= */
+let authMethod = 'email';
+let pendingTarget = '';
+let locationsInitialized = false;
+
+function showAuthMsg(text, isError = false) {
+  const box = $('authMsg');
+  box.textContent = text;
+  box.className = 'msg ' + (isError ? 'err' : 'ok');
+  box.hidden = !text;
+}
+
+document.querySelectorAll('.auth-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    authMethod = tab.dataset.method;
+    document.querySelectorAll('.auth-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    $('emailInputWrap').hidden = authMethod !== 'email';
+    $('phoneInputWrap').hidden = authMethod !== 'sms';
+    $('otpVerifyWrap').hidden = true;
+    showAuthMsg('');
+  });
+});
+
+async function triggerSendOtp() {
+  showAuthMsg('');
+  const role = $('authRole').value;
+  const fullName = $('authFullName').value.trim();
+  const btn = $('sendOtpBtn');
+
+  if (authMethod === 'email') {
+    const email = $('authEmail').value.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showAuthMsg('Please enter a valid email address.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Sending OTP…';
+    const { error } = await db.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+        data: { role, full_name: fullName || undefined }
+      }
+    });
+    btn.disabled = false;
+    btn.textContent = 'Send OTP';
+    if (error) {
+      showAuthMsg(error.message || 'Could not send email OTP.', true);
+      return;
+    }
+    pendingTarget = email;
+    $('otpVerifyWrap').hidden = false;
+    showAuthMsg('OTP sent to ' + email + '. Please check your inbox (or spam folder).');
+  } else {
+    const mobile = $('authPhone').value.trim();
+    if (!/^9[0-9]{9}$/.test(mobile)) {
+      showAuthMsg('Mobile number must be 10 digits starting with 9 after +63 (e.g. 9171234567).', true);
+      return;
+    }
+    const fullPhone = '+63' + mobile;
+    btn.disabled = true;
+    btn.textContent = 'Sending SMS OTP…';
+    const { error } = await db.auth.signInWithOtp({
+      phone: fullPhone,
+      options: {
+        shouldCreateUser: true,
+        data: { role, full_name: fullName || undefined }
+      }
+    });
+    btn.disabled = false;
+    btn.textContent = 'Send OTP';
+    if (error) {
+      showAuthMsg(error.message || 'Could not send SMS OTP.', true);
+      return;
+    }
+    pendingTarget = fullPhone;
+    $('otpVerifyWrap').hidden = false;
+    showAuthMsg('SMS OTP sent to ' + fullPhone + '.');
+  }
+}
+
+$('sendOtpBtn').addEventListener('click', triggerSendOtp);
+$('resendOtpBtn').addEventListener('click', triggerSendOtp);
+
+$('verifyOtpBtn').addEventListener('click', async () => {
+  showAuthMsg('');
+  const token = $('otpCode').value.trim();
+  if (!/^[0-9]{6}$/.test(token)) {
+    showAuthMsg('Please enter the 6-digit OTP code.', true);
+    return;
+  }
+  const btn = $('verifyOtpBtn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying…';
+
+  const verifyPayload = authMethod === 'email'
+    ? { email: pendingTarget, token, type: 'email' }
+    : { phone: pendingTarget, token, type: 'sms' };
+
+  const { data, error } = await db.auth.verifyOtp(verifyPayload);
+  btn.disabled = false;
+  btn.textContent = 'Verify & Continue';
+
+  if (error) {
+    showAuthMsg(error.message || 'Invalid or expired OTP. Please try again.', true);
+    return;
+  }
+  if (data && data.session) {
+    applyAuthenticatedUser(data.session.user);
+  }
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  await db.auth.signOut();
+  // clear the previous customer's orders from the page
+  customerId = null;
+  ordersLoad++;
+  $('orderList').replaceChildren();
+  $('feeNotice').hidden = true;
+  orderMsg('');
+  $('menuBtn').hidden = true;
+  closeMenu();
+  $('appContent').hidden = true;
+  $('authSection').hidden = false;
+  $('otpVerifyWrap').hidden = true;
+  $('otpCode').value = '';
+  showAuthMsg('You have signed out.');
+});
+
+function applyAuthenticatedUser(user) {
+  if (!user) return;
+  $('authSection').hidden = true;
+  $('appContent').hidden = false;
+  customerId = user.id;
+  $('menuBtn').hidden = false;
+  showSection('book');
+
+  const meta = user.user_metadata || {};
+  const roleLabel = (meta.role === 'receiver') ? 'Receiver' : 'Sender';
+  const contact = user.email || user.phone || 'Verified User';
+  $('userIdentity').textContent = meta.full_name ? `${meta.full_name} (${contact})` : contact;
+  $('userRoleBadge').textContent = `Account Type: ${roleLabel}`;
+
+  if (meta.role !== 'receiver') {
+    if (meta.full_name && !$('senderName').value) $('senderName').value = meta.full_name;
+    if (user.phone && !$('senderPhone').value) $('senderPhone').value = cleanMobile(user.phone);
+  } else {
+    if (meta.full_name && !$('recipientName').value) $('recipientName').value = meta.full_name;
+    if (user.phone && !$('recipientPhone').value) $('recipientPhone').value = cleanMobile(user.phone);
+  }
+
+  if (!locationsInitialized) {
+    locationsInitialized = true;
+    loadLocations();
+  }
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode && !$('trackCode').value) {
+    $('trackCode').value = urlCode;
+    $('trackBtn').click();
+  }
+}
+
+/* =========================================================
+   EXISTING BOOKING & TRACKING LOGIC (UNCHANGED)
+   ========================================================= */
+function selectVehicle(v) {
+  $('vehicleType').value = v;
+  $('quoteVehLabel').textContent = VEH_LABEL[v] || 'Motorcycle';
+  const maxKg = VEH_MAX_KG[v];
+  if (maxKg) $('weight').max = String(maxKg);
+  document.querySelectorAll('.veh-btn').forEach((b) => b.classList.toggle('active', b.dataset.veh === v));
+}
+
+$('vehGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.veh-btn');
+  if (!btn) return;
+  const v = btn.dataset.veh;
+  if (v === $('vehicleType').value) return;
+  selectVehicle(v);
+  if (!isWeightAllowed()) {
+    clearQuote();
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = `Weight exceeds the ${VEH_MAX_KG[v]} kg maximum limit for ${VEH_LABEL[v]}. Please reduce the weight or choose a larger vehicle.`;
+    return;
+  }
+  if (quoteState) requestQuote(Boolean(pinnedCoords.pickup || pinnedCoords.dropoff));
+});
+
+const PSGC = 'https://psgc.gitlab.io/api';
+const NCR = { code: 'NCR', name: 'Metro Manila (NCR)' };
+let PROVINCES = [], CITIES = [], locOK = false;
+const ADDR = ['pickup', 'dropoff'];
+const byName = (a, b) => a.name.localeCompare(b.name, 'en');
+
+function cityInProvince(c, p) {
+  const cc = String(c.code), pc = String(p.code);
+  if (p.code === NCR.code) return c.regionCode === '130000000' || (cc.length === 9 && cc.startsWith('13'));
+  return c.provinceCode === pc || (cc.length === 9 && pc.length === 9 && cc.slice(0, 4) === pc.slice(0, 4));
+}
+
+async function getJSON(path) {
+  const r = await fetch(PSGC + path);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+const brgyCache = {};
+const brgySeq = { pickup: 0, dropoff: 0 };
+
+function resetBarangay(pre) {
+  if (!locOK) return;
+  brgySeq[pre]++;
+  const bS = $(pre + 'Barangay');
+  bS.replaceChildren(new Option('Select town / city first', ''));
+  bS.disabled = true;
+  bS.hidden = false;
+  $(pre + 'BarangayTxt').hidden = true;
+  $(pre + 'BarangayTxt').value = '';
+}
+
+function resetCity(pre) {
+  if (!locOK) return;
+  const cityS = $(pre + 'City');
+  cityS.replaceChildren(new Option('Select province first', ''));
+  cityS.disabled = true;
+  cityS.hidden = false;
+  $(pre + 'CityTxt').hidden = true;
+  resetBarangay(pre);
+}
+
+function initAddress(pre) {
+  const sel = $(pre + 'Province');
+  if (!locOK) {
+    sel.hidden = true; $(pre + 'City').hidden = true; $(pre + 'Barangay').hidden = true;
+    $(pre + 'ProvinceTxt').hidden = false; $(pre + 'CityTxt').hidden = false; $(pre + 'BarangayTxt').hidden = false;
+    return;
+  }
+  sel.replaceChildren(new Option('Select province / NCR…', ''));
+  PROVINCES.forEach((p) => sel.append(new Option(p.name, p.code)));
+  resetCity(pre);
+}
+
+ADDR.forEach((pre) => {
+  $(pre + 'Province').addEventListener('change', () => {
+    const p = PROVINCES.find((x) => x.code === $(pre + 'Province').value);
+    if (!p) { resetCity(pre); return; }
+    const cityS = $(pre + 'City');
+    const list = CITIES.filter((c) => cityInProvince(c, p)).sort(byName);
+    cityS.hidden = !list.length;
+    $(pre + 'CityTxt').hidden = !!list.length;
+    cityS.replaceChildren(new Option('Select town / city…', ''));
+    list.forEach((c) => {
+      const o = new Option(c.name, c.name);
+      o.dataset.code = c.code;
+      cityS.append(o);
+    });
+    cityS.disabled = !list.length;
+    resetBarangay(pre);
+    if (!list.length) {
+      $(pre + 'Barangay').hidden = true;
+      $(pre + 'BarangayTxt').hidden = false;
+    }
+  });
+
+  $(pre + 'City').addEventListener('change', async () => {
+    const opt = $(pre + 'City').selectedOptions.item(0);
+    const code = opt && opt.dataset.code;
+    resetBarangay(pre);
+    if (!code) return;
+    const seq = brgySeq[pre];
+    const bS = $(pre + 'Barangay');
+    bS.replaceChildren(new Option('Loading barangays…', ''));
+    try {
+      let names = brgyCache[code];
+      if (!names) {
+        const data = await getJSON('/cities-municipalities/' + code + '/barangays/');
+        if (!Array.isArray(data) || !data.length || !data.every((x) => x && typeof x.name === 'string')) {
+          throw new Error('no barangays');
+        }
+        names = data.map((x) => x.name).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+        brgyCache[code] = names;
+      }
+      if (seq !== brgySeq[pre]) return;
+      bS.replaceChildren(new Option('Select barangay…', ''));
+      names.forEach((n) => bS.append(new Option(n, n)));
+      bS.disabled = false;
+    } catch (e) {
+      if (seq !== brgySeq[pre]) return;
+      bS.hidden = true;
+      $(pre + 'BarangayTxt').hidden = false;
+    }
+  });
+});
+
+async function loadLocations() {
+  try {
+    const [prov, cit] = await Promise.all([getJSON('/provinces/'), getJSON('/cities-municipalities/')]);
+    const ok = (x) => x && x.code != null && typeof x.name === 'string';
+    if (!Array.isArray(prov) || !Array.isArray(cit) || prov.length < 50 || cit.length < 1000 ||
+        !prov.every(ok) || !cit.every(ok)) throw new Error('unexpected data');
+    PROVINCES = prov.map((p) => ({ code: String(p.code), name: p.name })).concat([NCR]).sort(byName);
+    CITIES = cit.map((c) => ({
+      code: String(c.code), name: c.name,
+      provinceCode: c.provinceCode ? String(c.provinceCode) : '',
+      regionCode: c.regionCode ? String(c.regionCode) : ''
+    }));
+    locOK = true;
+  } catch (e) {
+    locOK = false;
+    $('locNote').hidden = false;
+  }
+  ADDR.forEach(initAddress);
+}
+
+function addrValue(pre, field) {
+  const sel = $(pre + field), txt = $(pre + field + 'Txt');
+  if (!txt.hidden) return txt.value.trim();
+  if (!sel.value) return '';
+  return field === 'Province' ? sel.selectedOptions.item(0).text : sel.value;
+}
+
+function showError(text) { const e = $('error'); e.textContent = text; e.hidden = !text; }
+
+const FN_URL = APP_CONFIG.SUPABASE_URL + '/functions/v1/delivery-quote';
+let quoteState = null;
+let pinnedCoords = { pickup: null, dropoff: null };
+
+async function callDelivery(payload) {
+  let res;
+  // the delivery service only accepts signed-in customers
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return { ok: false, error: 'Your sign-in ended. Please refresh the page and sign in again.' };
+  try {
+    res = await fetch(FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    return { ok: false, error: 'Could not reach the delivery service. Check your internet connection.' };
+  }
+  try { return await res.json(); }
+  catch (e) { return { ok: false, error: 'Unexpected reply from the delivery service.' }; }
+}
+
+const addrObj = (pre) => ({
+  line: $(pre + 'Line').value.trim(),
+  barangay: addrValue(pre, 'Barangay'),
+  city: addrValue(pre, 'City'),
+  province: addrValue(pre, 'Province'),
+  ...(pinnedCoords[pre] ? { lat: pinnedCoords[pre].lat, lng: pinnedCoords[pre].lng } : {})
+});
+
+const currentAddrs = () => ({ pickup: addrObj('pickup'), dropoff: addrObj('dropoff') });
+const addrKey = () => JSON.stringify({ addrs: currentAddrs(), veh: $('vehicleType').value });
+
+function clearQuote(keepBookMap = false) {
+  quoteState = null;
+  $('quote').textContent = '—';
+  $('calcMsg').textContent = '';
+  $('calcDetail').replaceChildren();
+  $('calcBtn').textContent = 'Calculate delivery fee';
+  if (!keepBookMap) {
+    pinnedCoords = { pickup: null, dropoff: null };
+    $('bookMapWrap').hidden = true;
+    $('recalcPinsBtn').hidden = true;
+  }
+}
+
+function isParcelComplete() {
+  const desc = $('parcelDescription').value.trim();
+  const size = $('size').value;
+  const weightVal = parseFloat($('weight').value);
+  return Boolean(desc && size && Number.isFinite(weightVal) && weightVal > 0);
+}
+
+function isWeightAllowed() {
+  const veh = $('vehicleType').value;
+  const max = VEH_MAX_KG[veh];
+  const weightVal = parseFloat($('weight').value);
+  return !max || (Number.isFinite(weightVal) && weightVal <= max);
+}
+
+$('bookForm').addEventListener('input', (e) => {
+  if (/^(pickup|dropoff)(Line|Barangay|Province|City)/.test(e.target.id)) {
+    pinnedCoords = { pickup: null, dropoff: null };
+    if (quoteState && addrKey() !== quoteState.key) clearQuote();
+  }
+  if (e.target.id === 'weight' && $('weight').value !== '' && !isWeightAllowed()) {
+    const veh = $('vehicleType').value;
+    clearQuote();
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = `Weight exceeds the ${VEH_MAX_KG[veh]} kg maximum limit for ${VEH_LABEL[veh]}. Please reduce the weight or choose a larger vehicle.`;
+    return;
+  }
+  if (quoteState && (e.target.id === 'parcelDescription' || e.target.id === 'weight') && !isParcelComplete()) {
+    clearQuote(true);
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = 'Parcel information is incomplete. Please enter what you are sending, size, and weight to proceed.';
+  } else if (e.target.id === 'weight' && $('calcMsg').style.color === 'var(--err)' && isWeightAllowed()) {
+    $('calcMsg').style.color = '';
+    $('calcMsg').textContent = '';
+  }
+});
+
+$('bookForm').addEventListener('change', (e) => {
+  if (/^(pickup|dropoff)(Line|Barangay|Province|City)/.test(e.target.id)) {
+    pinnedCoords = { pickup: null, dropoff: null };
+    if (quoteState && addrKey() !== quoteState.key) clearQuote();
+  }
+});
+
+$('size').addEventListener('change', async () => {
+  if (!quoteState) return;
+  if (!isParcelComplete()) {
+    clearQuote(true);
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = 'Parcel information is incomplete. Please enter what you are sending, size, and weight to proceed.';
+    return;
+  }
+  if (!isWeightAllowed()) {
+    const veh = $('vehicleType').value;
+    clearQuote(true);
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = `Weight exceeds the ${VEH_MAX_KG[veh]} kg maximum limit for ${VEH_LABEL[veh]}.`;
+    return;
+  }
+  const { data, error } = await db.rpc('quote_fee', {
+    p_distance_km: quoteState.km,
+    p_size: $('size').value,
+    p_vehicle_type: $('vehicleType').value
+  });
+  $('quote').textContent = error || data == null ? 'Unavailable' : peso(data);
+});
+
+function createTileLayer(targetMap) {
+  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, (c) OpenStreetMap contributors, and the GIS User Community'
+  });
+  let fallbackAdded = false;
+  esri.on('tileerror', () => {
+    if (fallbackAdded || !targetMap) return;
+    fallbackAdded = true;
+    targetMap.removeLayer(esri);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors &copy; <a href="https://carto.com">CARTO</a>'
+    }).addTo(targetMap);
+  });
+  return esri;
+}
+
+function toLatLng(p) {
+  if (!p) return null;
+  const lat = Number(p.lat);
+  const lng = Number(p.lng ?? p.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [lat, lng];
+}
+
+function makePinIcon(color) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:20px;height:20px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:grab;"></div>`,
+    iconSize: [20, 20],
+    iconAnchor: [10, 10]
+  });
+}
+
+async function fetchRoadRoute(points) {
+  const valid = points.map(toLatLng).filter(Boolean);
+  if (valid.length < 2) return null;
+  const coords = valid.map(([lat, lng]) => `${lng},${lat}`).join(';');
+  try {
+    const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const geom = json.routes && json.routes[0] && json.routes[0].geometry && json.routes[0].geometry.coordinates;
+    if (!Array.isArray(geom) || geom.length < 2) return null;
+    return geom.map(([lng, lat]) => [lat, lng]);
+  } catch (e) {
+    return null;
+  }
+}
+
+let bookMap = null, bookLayer = null, bookRouteLayer = null;
+
+function ensureBookMap() {
+  $('bookMapWrap').hidden = false;
+  if (bookMap) return;
+  bookMap = L.map('bookMap');
+  createTileLayer(bookMap).addTo(bookMap);
+  bookRouteLayer = L.layerGroup().addTo(bookMap);
+  bookLayer = L.layerGroup().addTo(bookMap);
+}
+
+async function renderBookMap(pickupObj, dropoffObj, preserveView = false) {
+  const pLL = toLatLng(pinnedCoords.pickup || pickupObj);
+  const dLL = toLatLng(pinnedCoords.dropoff || dropoffObj);
+  if (!pLL && !dLL) { $('bookMapWrap').hidden = true; return; }
+  ensureBookMap();
+  bookLayer.clearLayers();
+  bookRouteLayer.clearLayers();
+
+  const pts = [];
+  if (pLL) {
+    pts.push(pLL);
+    const m = L.marker(pLL, { draggable: true, icon: makePinIcon('#0b6e4f') })
+      .bindTooltip('Pickup (drag to adjust)', { permanent: false })
+      .addTo(bookLayer);
+    m.on('dragend', () => {
+      const pos = m.getLatLng();
+      pinnedCoords.pickup = { lat: Number(pos.lat.toFixed(6)), lng: Number(pos.lng.toFixed(6)) };
+      $('recalcPinsBtn').hidden = false;
+      $('calcMsg').style.color = 'var(--muted)';
+      $('calcMsg').textContent = 'Pickup pin moved. Click "Recalculate with pinned spots" to update the distance and fee.';
+      drawBookRoute();
+    });
+  }
+  if (dLL) {
+    pts.push(dLL);
+    const m = L.marker(dLL, { draggable: true, icon: makePinIcon('#b3261e') })
+      .bindTooltip('Drop-off (drag to adjust)', { permanent: false })
+      .addTo(bookLayer);
+    m.on('dragend', () => {
+      const pos = m.getLatLng();
+      pinnedCoords.dropoff = { lat: Number(pos.lat.toFixed(6)), lng: Number(pos.lng.toFixed(6)) };
+      $('recalcPinsBtn').hidden = false;
+      $('calcMsg').style.color = 'var(--muted)';
+      $('calcMsg').textContent = 'Drop-off pin moved. Click "Recalculate with pinned spots" to update the distance and fee.';
+      drawBookRoute();
+    });
+  }
+
+  await drawBookRoute();
+
+  requestAnimationFrame(() => {
+    bookMap.invalidateSize();
+    if (preserveView) return;
+    if (pts.length === 1) bookMap.setView(pts[0], 16);
+    else if (pts.length > 1) bookMap.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 17 });
+  });
+}
+
+async function drawBookRoute() {
+  if (!bookRouteLayer) return;
+  bookRouteLayer.clearLayers();
+  const markers = bookLayer.getLayers();
+  if (markers.length < 2) return;
+  const pts = markers.map((m) => m.getLatLng());
+  const routeCoords = await fetchRoadRoute(pts);
+  if (routeCoords) {
+    L.polyline(routeCoords, { color: '#0b6e4f', weight: 4, opacity: 0.75 }).addTo(bookRouteLayer);
+  } else {
+    L.polyline(pts, { color: '#0b6e4f', weight: 3, opacity: 0.6, dashArray: '6, 8' }).addTo(bookRouteLayer);
+  }
+}
+
+async function requestQuote(usePins = false) {
+  showError('');
+  $('calcMsg').style.color = '';
+  if (!usePins) pinnedCoords = { pickup: null, dropoff: null };
+  const a = currentAddrs();
+  const veh = $('vehicleType').value;
+  if (['pickup', 'dropoff'].some((k) => !a[k].line || !a[k].province || !a[k].city)) {
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = 'Complete both addresses first (street line, province / NCR and town / city).';
+    return;
+  }
+  if (!isParcelComplete()) {
+    clearQuote();
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = 'Parcel information is required to proceed. Please enter what you are sending, size, and weight first.';
+    return;
+  }
+  if (!isWeightAllowed()) {
+    clearQuote();
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = `Weight exceeds the ${VEH_MAX_KG[veh]} kg maximum limit for ${VEH_LABEL[veh]}. Please reduce the weight or choose a larger vehicle.`;
+    return;
+  }
+  const btn = $('calcBtn');
+  const pinBtn = $('recalcPinsBtn');
+  btn.disabled = true;
+  pinBtn.disabled = true;
+  btn.textContent = 'Calculating…';
+  $('calcMsg').textContent = '';
+  const res = await callDelivery({
+    action: 'quote',
+    pickup: a.pickup,
+    dropoff: a.dropoff,
+    size: $('size').value,
+    weight_kg: parseFloat($('weight').value),
+    parcel_description: $('parcelDescription').value.trim(),
+    vehicle_type: veh
+  });
+  btn.disabled = false;
+  pinBtn.disabled = false;
+  btn.textContent = 'Recalculate delivery fee';
+  if (!res.ok) {
+    clearQuote(usePins);
+    btn.textContent = 'Calculate delivery fee';
+    $('calcMsg').style.color = 'var(--err)';
+    $('calcMsg').textContent = res.error || 'Could not calculate the fee.';
+    return;
+  }
+  $('recalcPinsBtn').hidden = true;
+  quoteState = { token: res.token, km: res.distance_km, key: addrKey() };
+  $('quote').textContent = peso(res.fee);
+  $('calcMsg').style.color = '';
+  $('calcMsg').textContent = res.distance_km + ' km by road (' + (VEH_LABEL[veh] || veh) + (veh === 'motorcycle' ? ', non-expressway route' : '') + ')';
+  if (res.estimated) $('calcMsg').textContent = res.distance_km + ' km estimated (road routing is unavailable right now)';
+  const box = $('calcDetail');
+  box.replaceChildren();
+  [['Pickup', res.pickup, 'pickup'], ['Drop-off', res.dropoff, 'dropoff']].forEach(([label, p, key]) => {
+    const d = document.createElement('div');
+    d.className = 'hint';
+    const isPinned = Boolean(pinnedCoords[key]);
+    d.textContent = label + (isPinned ? ' pinned at: ' : ' found at: ') + p.address +
+      (!isPinned && !p.precise ? '  (approximate: drag the pin on the map to adjust)' : '');
+    box.append(d);
+  });
+  await renderBookMap(res.pickup, res.dropoff, usePins);
+}
+
+$('calcBtn').addEventListener('click', () => requestQuote(false));
+$('recalcPinsBtn').addEventListener('click', () => requestQuote(true));
+
+$('bookForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  showError('');
+  $('success').hidden = true;
+  const required = ['senderName', 'senderPhone', 'pickupLine', 'recipientName',
+    'recipientPhone', 'dropoffLine', 'parcelDescription', 'weight'];
+  if (required.some((id) => !$(id).value.trim()) || !isParcelComplete()) {
+    showError('Please fill in all fields marked with * including complete parcel information.');
+    return;
+  }
+  if (!isWeightAllowed()) {
+    const veh = $('vehicleType').value;
+    showError(`Weight exceeds the ${VEH_MAX_KG[veh]} kg maximum limit for ${VEH_LABEL[veh]}. Please reduce the weight or choose a larger vehicle.`);
+    return;
+  }
+  if (ADDR.some((pre) => !addrValue(pre, 'Province') || !addrValue(pre, 'City'))) {
+    showError('Please choose the province / NCR and town / city for both addresses.');
+    return;
+  }
+  if (!/^9[0-9]{9}$/.test($('senderPhone').value) || !/^9[0-9]{9}$/.test($('recipientPhone').value)) {
+    showError('Mobile numbers must be 10 digits starting with 9 after +63 (for example 9171234567).');
+    return;
+  }
+  if (!quoteState || quoteState.key !== addrKey()) {
+    showError('Please calculate the delivery fee first (or recalculate it if you changed an address, pin, or vehicle).');
+    return;
+  }
+  const btn = $('submitBtn');
+  if (!$('feePayer').value) {
+      showError('Please select who will pay the delivery fee (Sender or Recipient).');
+      $('feePayer').focus();
+      return;
+    }
+  btn.disabled = true;
+  btn.textContent = 'Booking…';
+  const a = currentAddrs();
+  const res = await callDelivery({
+    action: 'book',
+    token: quoteState.token,
+    order: {
+      sender_name: $('senderName').value,
+      sender_phone: $('senderPhone').value,
+      pickup: a.pickup,
+      recipient_name: $('recipientName').value,
+      recipient_phone: $('recipientPhone').value,
+      dropoff: a.dropoff,
+      parcel_description: $('parcelDescription').value,
+      parcel_size: $('size').value,
+      parcel_weight_kg: $('weight').value ? parseFloat($('weight').value) : null,
+      is_fragile: $('fragile').checked,
+      vehicle_type: $('vehicleType').value,
+      payment_method: $('payMethod').value,
+      fee_payer: $('feePayer').value,
+      tip_amount: Number($('tip').value),
+      tip_method: Number($('tip').value) > 0 ? $('tipMethod').value : null,
+      cod_amount: 0,
+      pickup_notes: $('pickupNotes').value || null,
+      dropoff_notes: $('dropoffNotes').value || null
+    }
+  });
+  btn.disabled = false;
+  btn.textContent = 'Book delivery';
+  if (!res.ok) { showError(res.error || 'Could not book. Please try again.'); return; }
+  $('successCode').textContent = res.tracking_code;
+  const tip = $('feePayer').value === 'sender' ? Number($('tip').value) : 0;
+  $('successFee').textContent = 'Delivery fee: ' + peso(res.delivery_fee) +
+    (tip > 0 ? ' · rider tip: ' + peso(tip) + ' by ' + TIP_BY[$('tipMethod').value] + ' · total: ' + peso(Number(res.delivery_fee) + tip) : '');
+  const code = res.tracking_code;
+  db.from('orders').select('rolled_over_penalty').eq('tracking_code', code).maybeSingle().then(({ data }) => {
+    if (data && Number(data.rolled_over_penalty) > 0 && $('successCode').textContent === code) {
+      $('successFee').textContent += ' · plus ' + peso(data.rolled_over_penalty) + ' unpaid cancellation fee, cash to the rider at pickup';
+    }
+  });
+  loadFeeNotice();
+  $('success').hidden = false;
+  $('trackCode').value = res.tracking_code;
+  $('trackBtn').click();
+  $('bookForm').reset();
+  $('payMethod').disabled = false;
+  showTip();
+  selectVehicle('motorcycle');
+  ADDR.forEach(resetCity);
+  clearQuote();
+  $('success').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+let map = null, pinLayer = null, routeLayer = null, trackTimer = null, firstFit = true;
+
+function ensureMap() {
+  $('map').hidden = false;
+  $('trackLegend').hidden = false;
+  if (map) return;
+  map = L.map('map');
+  createTileLayer(map).addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+  pinLayer = L.layerGroup().addTo(map);
+}
+
+function addPoint(pts, p, color, label) {
+  const ll = toLatLng(p);
+  if (!ll) return null;
+  L.circleMarker(ll, { radius: 9, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+    .bindTooltip(label, { permanent: false }).addTo(pinLayer);
+  pts.push(ll);
+  return ll;
+}
+
+async function renderMap(d) {
+  const pLL = toLatLng(d.pickup);
+  const dLL = toLatLng(d.dropoff);
+  const rLL = toLatLng(d.rider);
+  if (!rLL && !pLL && !dLL) {
+    $('map').hidden = true;
+    $('trackLegend').hidden = true;
+    return;
+  }
+  ensureMap();
+  pinLayer.clearLayers();
+  routeLayer.clearLayers();
+  const pts = [];
+  addPoint(pts, d.pickup, '#0b6e4f', 'Pickup');
+  addPoint(pts, d.dropoff, '#b3261e', 'Drop-off');
+  addPoint(pts, d.rider, '#1a56db', 'Rider');
+
+  const routeWaypoints = rLL
+    ? (d.status === 'picked_up' ? [rLL, dLL] : [rLL, pLL, dLL]).filter(Boolean)
+    : [pLL, dLL].filter(Boolean);
+
+  if (routeWaypoints.length >= 2) {
+    const routeCoords = await fetchRoadRoute(routeWaypoints);
+    if (routeCoords) {
+      L.polyline(routeCoords, { color: rLL ? '#1a56db' : '#0b6e4f', weight: 4, opacity: 0.75 }).addTo(routeLayer);
+    } else {
+      L.polyline(routeWaypoints, { color: rLL ? '#1a56db' : '#0b6e4f', weight: 3, opacity: 0.6, dashArray: '6, 8' }).addTo(routeLayer);
+    }
+  }
+
+  requestAnimationFrame(() => {
+    map.invalidateSize();
+    if (pts.length === 1) map.setView(pts[0], 16);
+    else if (firstFit || rLL) map.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 17 });
+    firstFit = false;
+  });
+}
+
+function renderInfo(d) {
+  const info = $('riderInfo');
+  info.textContent = '';
+  if (!d.rider) return;
+  const name = d.rider.name || 'Your rider';
+  if (!toLatLng(d.rider) || !d.rider.seen_at) {
+    info.textContent = name + ' is assigned. Live location will appear once they start sharing it.';
+    return;
+  }
+  const mins = Math.max(0, Math.round((Date.now() - new Date(d.rider.seen_at).getTime()) / 60000));
+  info.textContent = name + ' · location updated ' + (mins < 1 ? 'just now' : mins + ' min ago') +
+    (mins > 10 ? ' (may be out of date)' : '');
+}
+
+async function renderAcceptedRider(code, d) {
+  const card = $('acceptedRiderCard');
+  if (!['assigned', 'picked_up', 'delivered'].includes(d.status)) {
+    card.hidden = true;
+    return;
+  }
+  const { data: rInfo } = await db.rpc('get_accepted_rider_info', { p_tracking_code: code });
+  if (!rInfo) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  $('acceptedRiderName').textContent = rInfo.name || (d.rider && d.rider.name) || 'Assigned Rider';
+  $('acceptedRiderVehicle').textContent = (VEH_LABEL[rInfo.vehicle_type] || rInfo.vehicle_type || 'Motorcycle') + (rInfo.vehicle_color_make ? ` (${rInfo.vehicle_color_make})` : '');
+
+  $('acceptedRiderPlate').textContent = rInfo.plate_number || 'Pending';
+  if (rInfo.phone) {
+    $('acceptedRiderPhone').textContent = rInfo.phone;
+    $('acceptedRiderPhone').href = 'tel:' + rInfo.phone;
+    $('acceptedRiderPhoneRow').hidden = false;
+  } else {
+    $('acceptedRiderPhoneRow').hidden = true;
+  }
+  if (rInfo.photo_url) {
+    $('acceptedRiderPhoto').src = rInfo.photo_url;
+    $('acceptedRiderPhoto').hidden = false;
+  } else {
+    $('acceptedRiderPhoto').hidden = true;
+  }
+}
+
+async function track(code, quiet) {
+  const list = $('timeline');
+  if (!quiet) {
+    list.replaceChildren();
+    $('trackResult').textContent = 'Checking…';
+    $('acceptedRiderCard').hidden = true;
+  }
+  const { data, error } = await db.rpc('track_order', { p_code: code });
+  if (error) { if (!quiet) $('trackResult').textContent = 'Could not check right now. Please try again.'; return; }
+  if (!data) {
+    clearInterval(trackTimer);
+    $('trackResult').textContent = 'No delivery found for that code.';
+    $('riderInfo').textContent = '';
+    $('acceptedRiderCard').hidden = true;
+    $('map').hidden = true;
+    $('trackLegend').hidden = true;
+    list.replaceChildren();
+    return;
+  }
+  $('trackResult').textContent = 'Status: ' + (STATUS_LABEL[data.status] || data.status);
+  renderInfo(data);
+  await renderAcceptedRider(code, data);
+  await renderMap(data);
+  list.replaceChildren();
+  (data.events || []).forEach((e) => {
+    const li = document.createElement('li');
+    const a = document.createElement('span');
+    const b = document.createElement('span');
+    a.textContent = STATUS_LABEL[e.status] || e.status;
+    b.textContent = new Date(e.at).toLocaleString('en-PH');
+    li.append(a, b);
+    list.append(li);
+  });
+  if (data.status === 'delivered' || data.status === 'cancelled') clearInterval(trackTimer);
+}
+
+$('trackBtn').addEventListener('click', () => {
+  const code = $('trackCode').value.trim();
+  clearInterval(trackTimer);
+  firstFit = true;
+  if (!code) { $('trackResult').textContent = 'Enter a tracking code.'; return; }
+  track(code, false);
+  trackTimer = setInterval(() => track(code, true), 15000);
+});
+
+/* =========================================================
+   MENU, ORDERS AND HELP CENTER
+   ========================================================= */
+var customerId = null;
+let orderTab = 'ongoing', ordersLoad = 0;
+const TAB_STATUS = { ongoing: ['booked', 'assigned', 'picked_up'], completed: ['delivered'], cancelled: ['cancelled'] };
+
+function closeMenu() {
+  $('menu').hidden = true;
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+}
+
+function showSection(name) {
+  $('bookView').hidden = name !== 'book';
+  $('ordersView').hidden = name !== 'orders';
+  $('helpView').hidden = name !== 'help';
+  $('policyView').hidden = name !== 'policy';
+  document.querySelectorAll('#menu button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  closeMenu();
+  if (name === 'orders') { orderMsg(''); loadOrders(); }
+  if (name === 'book') loadFeeNotice();
+  if (name === 'book') {
+    // maps need a redraw after being hidden
+    requestAnimationFrame(() => { if (bookMap) bookMap.invalidateSize(); if (map) map.invalidateSize(); });
+  }
+}
+
+$('menuBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('menu').hidden = !$('menu').hidden;
+  $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden));
+});
+document.addEventListener('click', (e) => { if (!$('menu').contains(e.target)) closeMenu(); });
+$('menu').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) showSection(b.dataset.view);
+});
+$('policyLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  showSection('policy');
+  window.scrollTo(0, 0);
+});
+$('orderTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  orderTab = b.dataset.tab;
+  document.querySelectorAll('#orderTabs button').forEach((t) => t.classList.toggle('active', t === b));
+  loadOrders();
+});
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+async function loadOrders() {
+  if (!customerId) return;
+  const seq = ++ordersLoad;
+  const box = $('orderList');
+  box.replaceChildren(el('div', 'hint', 'Loading…'));
+  const since = new Date();
+  since.setMonth(since.getMonth() - 6);
+  const { data, error } = await db.from('orders')
+    .select('id, tracking_code, status, created_at, pickup_address, dropoff_address, delivery_fee, vehicle_type, accepted_at, rolled_over_penalty, cancellation_fee, cancel_fee_status, tip_amount, tip_method, tip_status')
+    .eq('customer_id', customerId)
+    .in('status', TAB_STATUS[orderTab])
+    .gte('created_at', since.toISOString())
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (seq !== ordersLoad) return;   // a newer tab or sign-out replaced this request
+  if (error) { box.replaceChildren(el('div', 'msg err', 'Could not load your orders. Please try again.')); return; }
+  if (!data.length) { box.replaceChildren(el('div', 'order-card hint', 'No ' + orderTab + ' orders.')); return; }
+  box.replaceChildren(...data.map(orderCard));
+}
+
+function orderMsg(text, isError) {
+  const box = $('orderMsg');
+  box.textContent = text || '';
+  box.className = 'msg ' + (isError ? 'err' : 'ok');
+  box.hidden = !text;
+}
+
+async function cancelBooking(o, button) {
+  const rule = o.status === 'assigned'
+    ? 'A rider is assigned. A ' + peso(50) + ' fee applies if this was more than 5 minutes ago.'
+    : 'No rider is assigned yet, so there is normally no fee.';
+  if (!confirm('Cancel booking ' + o.tracking_code + '?\n\n' + rule)) return;
+  button.disabled = true;
+  const { data, error } = await db.rpc('customer_cancel_order', { p_order: o.id });
+  if (error) orderMsg(error.message, true);
+  else if (data && data.fee > 0) orderMsg('Booking ' + o.tracking_code + ' cancelled. A ' + peso(data.fee) + ' late-cancellation fee was recorded for review.', true);
+  else orderMsg('Booking ' + o.tracking_code + ' cancelled. No fee.', false);
+  loadOrders();
+  loadFeeNotice();
+}
+
+async function loadFeeNotice() {
+  if (!customerId) return;
+  const id = customerId;
+  const { data } = await db.from('profiles').select('unpaid_penalty').eq('id', id).maybeSingle();
+  if (id !== customerId) return;   // signed out or switched meanwhile
+  const due = Number((data && data.unpaid_penalty) || 0);
+  const box = $('feeNotice');
+  box.hidden = !(due > 0);
+  box.textContent = due >= 100
+    ? 'You have ' + peso(due) + ' in unpaid cancellation fees. Booking is paused until they are paid. Contact 09981809349.'
+    : 'Unpaid cancellation fee: ' + peso(due) + '. It is collected in cash by the rider at pickup on your next booking.';
+}
+
+function orderCard(o) {
+  const card = el('div', 'order-card');
+  const top = el('div', 'order-top');
+  top.append(el('strong', '', new Date(o.created_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })),
+    el('span', 'status-pill', STATUS_LABEL[o.status] || o.status));
+  card.append(top, el('div', 'hint', (VEH_LABEL[o.vehicle_type] || 'Motorcycle') + ' · Ref: ' + o.tracking_code));
+  [['#0b6e4f', o.pickup_address], ['#b3261e', o.dropoff_address]].forEach(([color, address]) => {
+    const stop = el('div', 'stop');
+    const dot = el('i', 'dot');
+    dot.style.background = color;
+    stop.append(dot, el('span', '', address));
+    card.append(stop);
+  });
+  const bottom = el('div', 'order-bottom');
+  const track = el('button', 'secondary', 'Track');
+  track.type = 'button';
+  track.addEventListener('click', () => {
+    showSection('book');
+    $('trackCode').value = o.tracking_code;
+    $('trackBtn').click();
+    $('trackCode').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  bottom.append(el('strong', '', peso(o.delivery_fee)), track);
+  if (Number(o.tip_amount) > 0) {
+    card.append(el('div', 'hint', 'Rider tip: ' + peso(o.tip_amount) + ' by ' + TIP_BY[o.tip_method] + ' · ' + tipState(o)));
+  }
+  if (Number(o.rolled_over_penalty) > 0 && o.status !== 'cancelled') {
+    card.append(el('div', 'hint', 'Includes an unpaid cancellation fee of ' + peso(o.rolled_over_penalty) + ', payable in cash to the rider at pickup.'));
+  }
+  if (o.status === 'cancelled' && o.cancel_fee_status) {
+    const state = { pending: 'for review', approved: 'confirmed', waived: 'waived' }[o.cancel_fee_status];
+    card.append(el('div', 'hint', 'Cancellation fee ' + peso(o.cancellation_fee) + ': ' + state));
+  }
+  card.append(bottom);
+  if (o.status === 'booked' || o.status === 'assigned') {
+    const cancel = el('button', 'secondary', 'Cancel booking');
+    cancel.type = 'button';
+    cancel.style.color = 'var(--err)';
+    cancel.addEventListener('click', () => cancelBooking(o, cancel));
+    card.append(cancel);
+  }
+  return card;
+}
+
+/* Check active session on page load */
+(async () => {
+  const { data: { session } } = await db.auth.getSession();
+  if (session && session.user) {
+    applyAuthenticatedUser(session.user);
+  }
+})();
+</script>
+</body>
+</html>

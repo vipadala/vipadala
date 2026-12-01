@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PadalaKo — Delivery Dispatch Admin Menu</title>
+<script>
+  window.__IS_RECOVERY__ =
+    window.location.hash.includes('type=recovery') ||
+    window.location.search.includes('type=recovery') ||
+    window.location.search.includes('code=');
+</script>
+<style>
+  :root {
+    --bg: #f0f7fa;
+    --card: #ffffff;
+    --surface-sub: #f5fafe;
+    --ink: #0f293a;
+    --muted: #4b687a;
+    --line: #cde1ec;
+    --brand: #0284c7;
+    --brand-ink: #ffffff;
+    --brand-soft: #e0f2fe;
+    --brand-border: #bae6fd;
+    --err: #dc2626;
+    --err-soft: #fef2f2;
+    --badge-bg: #e2eff6;
+    --badge-booked-bg: #fef3c7;
+    --badge-booked-ink: #92400e;
+    --badge-assigned-bg: #e0f2fe;
+    --badge-assigned-ink: #0369a1;
+    --badge-picked-bg: #dbeafe;
+    --badge-picked-ink: #1d4ed8;
+    --badge-delivered-bg: #dcfce7;
+    --badge-delivered-ink: #15803d;
+    --badge-cancelled-bg: #fee2e2;
+    --badge-cancelled-ink: #b91c1c;
+    --pill-hover: #dceef7;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1620;
+      --card: #132230;
+      --surface-sub: #182b3c;
+      --ink: #e6f2f8;
+      --muted: #8faec2;
+      --line: #233b4e;
+      --brand: #38bdf8;
+      --brand-ink: #061826;
+      --brand-soft: #10324a;
+      --brand-border: #1e4e6e;
+      --err: #f87171;
+      --err-soft: #35161a;
+      --badge-bg: #1d3548;
+      --badge-booked-bg: #3b2a10;
+      --badge-booked-ink: #fcd34d;
+      --badge-assigned-bg: #123852;
+      --badge-assigned-ink: #7dd3fc;
+      --badge-picked-bg: #163056;
+      --badge-picked-ink: #93c5fd;
+      --badge-delivered-bg: #113526;
+      --badge-delivered-ink: #6ee7b7;
+      --badge-cancelled-bg: #3b171b;
+      --badge-cancelled-ink: #fca5a5;
+      --pill-hover: #1d3548;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .brand-header { display:flex; align-items:center; gap:10px; margin:4px 0 14px; color:var(--ink); }
+  .brand-header svg { height:38px; width:auto; display:block; }
+  h1 { font-size:1.3rem; margin:6px 0 14px; }
+  h2 { font-size:1.05rem; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 12px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-top:8px; }
+  input, select, button { font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-sub); color:var(--ink); width:100%; }
+  input:focus, select:focus { outline:2px solid var(--brand); outline-offset:-1px; border-color:var(--brand); }
+  button { cursor:pointer; }
+  button.primary { background:var(--brand); color:var(--brand-ink); border:0; font-weight:600; }
+  button.danger { color:var(--err); border-color:var(--err); background:var(--surface-sub); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .pass-wrap { display:flex; gap:6px; }
+  .pass-wrap button { width:auto; padding:0 14px; flex-shrink:0; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .top button, .top select { width:auto; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .row > select { flex:2; min-width:150px; }
+  .row > button { flex:1; min-width:90px; }
+  .export-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+  @media (max-width:520px) { .export-grid { grid-template-columns:1fr; } }
+  .badge { display:inline-block; font-size:.78rem; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--badge-bg); color:var(--ink); }
+  .badge.booked { background:var(--badge-booked-bg); color:var(--badge-booked-ink); }
+  .badge.assigned { background:var(--badge-assigned-bg); color:var(--badge-assigned-ink); }
+  .badge.picked_up { background:var(--badge-picked-bg); color:var(--badge-picked-ink); }
+  .badge.delivered { background:var(--badge-delivered-bg); color:var(--badge-delivered-ink); }
+  .badge.cancelled { background:var(--badge-cancelled-bg); color:var(--badge-cancelled-ink); }
+  .muted { color:var(--muted); font-size:.88rem; }
+  .line { margin-top:6px; }
+  .msg { border-radius:10px; padding:10px 12px; margin:10px 0; background:var(--err-soft); color:var(--err); }
+  .msg.ok { background:var(--brand-soft); color:var(--brand); }
+  a { color:var(--brand); }
+  [hidden] { display:none !important; }
+
+  /* Collapsible Export Styles */
+  details.card > summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+  }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after {
+    content: '▼';
+    font-size: 0.75rem;
+    color: var(--muted);
+    transition: transform 0.2s ease;
+  }
+  details.card[open] > summary::after {
+    transform: rotate(180deg);
+  }
+  details.card[open] > summary {
+    margin-bottom: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Date Preset Pills */
+  .presets, .tip-presets { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .presets button, .tip-presets button {
+    width: auto;
+    padding: 5px 10px;
+    font-size: .82rem;
+    border-radius: 6px;
+    background: var(--surface-sub);
+    color: var(--ink);
+  }
+  .presets button:hover, .tip-presets button:hover {
+    background: var(--pill-hover);
+  }
+  .tip-presets button[aria-pressed="true"] { background:var(--brand-soft); border-color:var(--brand); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <header class="brand-header" aria-label="PadalaKo">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 56" role="img" aria-label="PadalaKo Logo">
+      <defs>
+        <linearGradient id="pkPinGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+      </defs>
+      <!-- Speed trails -->
+      <rect x="2" y="16" width="11" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <rect x="0" y="24" width="14" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <rect x="3" y="32" width="10" height="3.2" rx="1.6" fill="#38bdf8"/>
+      <!-- Location Pin -->
+      <path d="M35 4C23.4 4 14 13.2 14 24.6C14 38.5 35 53 35 53C35 53 56 38.5 56 24.6C56 13.2 46.6 4 35 4Z" fill="url(#pkPinGrad)"/>
+      <!-- Parcel Cube Inside Pin -->
+      <polygon points="35,13 45,18.5 35,24 25,18.5" fill="#ffffff"/>
+      <polygon points="25,18.5 35,24 35,35.5 25,30" fill="#e0f2fe"/>
+      <polygon points="45,18.5 35,24 35,35.5 45,30" fill="#bae6fd"/>
+      <line x1="30" y1="15.7" x2="40" y2="21.2" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Wordmark -->
+      <text x="66" y="37" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="800" letter-spacing="-0.6">
+        <tspan fill="currentColor">Padala</tspan><tspan fill="#0284c7">Ko</tspan>
+      </text>
+    </svg>
+  </header>
+
+  <section id="loginView">
+    <h1>Dispatch Admin Login</h1>
+    <div id="loginForm" class="card">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="off">
+      <label for="password">Password</label>
+      <div class="pass-wrap">
+        <input id="password" type="password" autocomplete="new-password">
+        <button id="togglePassBtn" type="button">Show</button>
+      </div>
+      <div id="loginError" class="msg" hidden></div>
+      <button id="adminSignInBtn" class="primary" type="button" style="margin-top:14px">Sign in</button>
+      <div style="text-align:center; margin-top:12px;">
+        <a href="#" id="forgotPassLink" style="font-size:.9rem; font-weight:600;">Forgot password?</a>
+      </div>
+    </div>
+
+    <!-- Reset Password Box (appears after clicking email reset link) -->
+    <div id="resetBox" class="card" hidden>
+      <h2 style="margin-top:0">Set New Password</h2>
+      <div class="muted">Enter and confirm your new password below (minimum 6 characters).</div>
+      <label for="newPassword">New Password</label>
+      <div class="pass-wrap">
+        <input id="newPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+        <button id="toggleNewPassBtn" type="button">Show</button>
+      </div>
+      <label for="confirmNewPassword">Confirm New Password</label>
+      <div class="pass-wrap">
+        <input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+        <button id="toggleConfirmPassBtn" type="button">Show</button>
+      </div>
+      <div id="resetMsg" class="msg" hidden></div>
+      <button id="saveNewPassBtn" class="primary" type="button" style="margin-top:14px">Update Password</button>
+    </div>
+  </section>
+
+  <section id="appView" hidden>
+    <div class="top">
+      <h1>Delivery Dispatch Admin Menu</h1>
+      <div class="top">
+        <button id="refreshBtn" type="button">Refresh</button>
+        <button id="signOut" type="button">Sign out</button>
+      </div>
+    </div>
+
+    <div class="top" style="margin-bottom:12px">
+      <select id="filter" aria-label="Filter orders">
+        <option value="active">Active orders</option>
+        <option value="booked">New (unassigned)</option>
+        <option value="delivered">Delivered</option>
+        <option value="cancelled">Cancelled</option>
+        <option value="all">All orders</option>
+      </select>
+      <span id="count" class="muted"></span>
+    </div>
+    <div id="listError" class="msg" hidden></div>
+    <div id="orders" style="margin-bottom:12px"></div>
+
+    <details class="card">
+      <summary>Credit Top-up Requests <span id="topupCount" class="badge booked">0</span></summary>
+      <div class="muted">Check your GCash / Maya / bank history first. The reference number and the amount must both match.</div>
+      <div id="topupError" class="msg" hidden></div>
+      <div id="topups"></div>
+    </details>
+
+    <details class="card">
+      <summary>Cancellation Fees to Review <span id="feeCount" class="badge booked">0</span></summary>
+      <div class="muted">Approving adds &#8369;50 to the rider's credit wallet and records it as unpaid by the customer.</div>
+      <div id="feeError" class="msg" hidden></div>
+      <div id="fees"></div>
+      <h2 style="margin-top:14px">Unpaid by customers</h2>
+      <div id="debts"></div>
+    </details>
+
+    <details class="card">
+      <summary>Booking Limits &amp; Blocks <span id="limitCount" class="badge">0</span></summary>
+      <div class="muted">Standard limits: 5 ongoing, 20 a day, and a 24-hour pause on the 4th cancellation. To block a customer or raise limits, use the buttons on one of their orders.</div>
+      <div id="limitError" class="msg" hidden></div>
+      <div id="limits"></div>
+    </details>
+
+    <details id="tipHistory" class="card">
+      <summary>Tip History</summary>
+      <div class="muted">Shows what riders report. PadalaKo does not receive or verify tip money. Dates are the booking date.</div>
+      <div class="tip-presets">
+        <button type="button" data-tip-preset="today">Today</button>
+        <button type="button" data-tip-preset="yesterday">Yesterday</button>
+        <button type="button" data-tip-preset="week">This week</button>
+        <button type="button" data-tip-preset="7days">Last 7 days</button>
+        <button type="button" data-tip-preset="month">This month</button>
+        <button type="button" data-tip-preset="lastmonth">Last month</button>
+        <button type="button" data-tip-preset="clear">All dates</button>
+      </div>
+      <div class="export-grid">
+        <div>
+          <label for="tipFrom">From date</label>
+          <input id="tipFrom" type="date">
+        </div>
+        <div>
+          <label for="tipTo">To date</label>
+          <input id="tipTo" type="date">
+        </div>
+      </div>
+      <div class="row">
+        <button id="tipExportBtn" class="primary" type="button">Download Tips (.csv)</button>
+      </div>
+      <div id="tipExportMsg" class="muted line"></div>
+      <div id="tipList"></div>
+    </details>
+
+    <details class="card">
+      <summary>Export deliveries to spreadsheet (CSV / Excel)</summary>
+      <div class="export-grid">
+        <div>
+          <label for="expStatus">Status</label>
+          <select id="expStatus">
+            <option value="all">All statuses</option>
+            <option value="booked">Booked (new / unassigned)</option>
+            <option value="assigned">Rider assigned</option>
+            <option value="picked_up">Picked up/On the way</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div>
+          <label for="expRider">Rider</label>
+          <select id="expRider">
+            <option value="all">All riders</option>
+            <option value="unassigned">Unassigned only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="presets">
+        <button type="button" data-preset="today">Today</button>
+        <button type="button" data-preset="yesterday">Yesterday</button>
+        <button type="button" data-preset="7days">Last 7 days</button>
+        <button type="button" data-preset="month">This month</button>
+        <button type="button" data-preset="clear">Clear dates</button>
+      </div>
+
+      <div class="export-grid">
+        <div>
+          <label for="expFrom">From date</label>
+          <input id="expFrom" type="date">
+        </div>
+        <div>
+          <label for="expTo">To date</label>
+          <input id="expTo" type="date">
+        </div>
+      </div>
+      <div class="row">
+        <button id="exportBtn" class="primary" type="button">Download Spreadsheet (.csv)</button>
+      </div>
+      <div id="exportMsg" class="muted line"></div>
+    </details>
+
+    <details class="card">
+      <summary>Rider Profiles (Photo &amp; Plate Number)</summary>
+      <div class="export-grid">
+        <div>
+          <label for="mgrRider">Select Rider</label>
+          <select id="mgrRider">
+            <option value="">Choose a rider…</option>
+          </select>
+        </div>
+        <div>
+          <label for="mgrColorMake">Color &amp; Make</label>
+          <input id="mgrColorMake" type="text" placeholder="e.g. White Toyota Fortuner">
+        </div>
+        <div>
+          <label for="mgrPlate">Vehicle Plate Number</label>
+          <input id="mgrPlate" type="text" placeholder="e.g. 123-ABC">
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:12px; margin-top:12px;">
+        <img id="mgrPreview" src="" alt="Rider Photo" hidden style="width:56px; height:56px; border-radius:50%; object-fit:cover; border:1px solid var(--line);">
+        <div style="flex:1;">
+          <label for="mgrPhoto" style="margin-top:0">Upload / Replace Rider Photo</label>
+          <input id="mgrPhoto" type="file" accept="image/*">
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="saveRiderBtn" class="primary" type="button">Save Rider Photo &amp; Plate</button>
+      </div>
+      <div id="mgrMsg" class="muted line"></div>
+    </details>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script>
+  // own login slot, so rider and customer sign-ins don't replace the admin login
+  const db = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY,
+    { auth: { storageKey: 'padalako-admin' } });
+  const $ = (id) => document.getElementById(id);
+  const peso = (n) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+  const LABEL = { booked: 'Booked', assigned: 'Rider assigned', picked_up: 'Picked up/On the way', delivered: 'Delivered', cancelled: 'Cancelled' };
+  const ACTIVE = ['booked', 'assigned', 'picked_up'];
+  let riders = [];
+  let activeJobs = [];        // assigned / picked up orders, used to show which riders are busy
+  const picked = {};          // rider and cancel reason chosen on a card, kept across refreshes
+  let timer = null;
+  let isRecovering = Boolean(window.__IS_RECOVERY__);
+
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) {
+      if (c == null || c === false) continue;
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+  const tel = (p) => h('a', { href: 'tel:' + String(p).replace(/[^0-9+]/g, '') }, String(p).replace(/^\+63(\d{10})$/, '+63 $1'));
+  const when = (t) => new Date(t).toLocaleString('en-PH');
+  const riderLabel = (r) => (r.profiles && r.profiles.full_name) || ('Rider ' + r.id.slice(0, 4));
+  const isLive = (r) => r.last_seen_at && Date.now() - new Date(r.last_seen_at).getTime() < 10 * 60000;
+
+  function showView(name) { $('loginView').hidden = name !== 'login'; $('appView').hidden = name !== 'app'; }
+  function loginError(t) {
+    const e = $('loginError');
+    e.className = 'msg';
+    e.textContent = t || '';
+    e.hidden = !t;
+  }
+  function listError(t) { const e = $('listError'); e.textContent = t || ''; e.hidden = !t; }
+
+  function openResetView() {
+    isRecovering = true;
+    showView('login');
+    $('loginForm').hidden = true;
+    $('resetBox').hidden = false;
+  }
+
+  $('adminSignInBtn').addEventListener('click', async () => {
+    loginError('');
+    const btn = $('adminSignInBtn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    try {
+      const { data, error } = await db.auth.signInWithPassword({
+        email: $('email').value.trim(),
+        password: $('password').value
+      });
+      if (error) { loginError(error.message); return; }
+      await enter(data.user);
+    } catch (err) {
+      loginError('Sign-in failed: ' + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  });
+
+  /* Show / Hide Password Toggles */
+  $('togglePassBtn').addEventListener('click', () => {
+    const p = $('password');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('togglePassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('toggleNewPassBtn').addEventListener('click', () => {
+    const p = $('newPassword');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('toggleNewPassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('toggleConfirmPassBtn').addEventListener('click', () => {
+    const p = $('confirmNewPassword');
+    const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('toggleConfirmPassBtn').textContent = show ? 'Hide' : 'Show';
+  });
+
+  /* Forgot Password (Send Reset Email) */
+  $('forgotPassLink').addEventListener('click', async (e) => {
+    e.preventDefault();
+    loginError('');
+    const email = $('email').value.trim();
+    if (!email) {
+      loginError('Please enter your email address first, then click "Forgot password?".');
+      $('email').focus();
+      return;
+    }
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    const box = $('loginError');
+    if (error) {
+      box.className = 'msg';
+      box.textContent = error.message;
+    } else {
+      box.className = 'msg ok';
+      box.textContent = 'Password reset link sent to ' + email + '. Check your inbox (and spam folder).';
+    }
+    box.hidden = false;
+  });
+
+  /* Handle Return from Email Reset Link */
+  db.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      openResetView();
+    }
+  });
+
+  $('saveNewPassBtn').addEventListener('click', async () => {
+    const newPassword = $('newPassword').value;
+    const confirmPassword = $('confirmNewPassword').value;
+    const msg = $('resetMsg');
+    msg.hidden = true;
+    if (newPassword.length < 6) {
+      msg.className = 'msg';
+      msg.textContent = 'Password must be at least 6 characters.';
+      msg.hidden = false;
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      msg.className = 'msg';
+      msg.textContent = 'Passwords do not match. Please re-enter.';
+      msg.hidden = false;
+      return;
+    }
+    const btn = $('saveNewPassBtn');
+    btn.disabled = true;
+    btn.textContent = 'Updating…';
+    const { error } = await db.auth.updateUser({ password: newPassword });
+    btn.disabled = false;
+    btn.textContent = 'Update Password';
+    if (error) {
+      msg.className = 'msg';
+      msg.textContent = error.message;
+      msg.hidden = false;
+      return;
+    }
+    msg.className = 'msg ok';
+    msg.textContent = 'Password updated! Redirecting to dashboard…';
+    msg.hidden = false;
+    isRecovering = false;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setTimeout(async () => {
+      $('resetBox').hidden = true;
+      $('loginForm').hidden = false;
+      const { data } = await db.auth.getSession();
+      if (data && data.session) await enter(data.session.user);
+    }, 1500);
+  });
+
+  $('signOut').addEventListener('click', async () => {
+    clearInterval(timer);
+    await db.auth.signOut();
+    showView('login');
+  });
+  $('refreshBtn').addEventListener('click', refresh);
+  $('filter').addEventListener('change', refresh);
+
+  /* Quick Date Preset Logic (Asia/Manila) */
+  function phDateString(dateObj) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(dateObj);
+  }
+
+  document.querySelectorAll('.presets button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.preset;
+      const now = new Date();
+      const todayStr = phDateString(now);
+
+      if (preset === 'clear') {
+        $('expFrom').value = '';
+        $('expTo').value = '';
+      } else if (preset === 'today') {
+        $('expFrom').value = todayStr;
+        $('expTo').value = todayStr;
+      } else if (preset === 'yesterday') {
+        const yest = new Date(now.getTime() - 86400000);
+        const yestStr = phDateString(yest);
+        $('expFrom').value = yestStr;
+        $('expTo').value = yestStr;
+      } else if (preset === '7days') {
+        const past = new Date(now.getTime() - 6 * 86400000);
+        $('expFrom').value = phDateString(past);
+        $('expTo').value = todayStr;
+      } else if (preset === 'month') {
+        $('expFrom').value = todayStr.slice(0, 8) + '01';
+        $('expTo').value = todayStr;
+      }
+    });
+  });
+
+  async function enter(user) {
+    if (isRecovering) {
+      openResetView();
+      return;
+    }
+    const { data: prof, error } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    if (error || !prof || prof.role !== 'admin') {
+      await db.auth.signOut();
+      showView('login');
+      loginError('This account is not an admin.');
+      return;
+    }
+    showView('app');
+    await refresh();
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (document.activeElement && (document.activeElement.tagName === 'SELECT' || document.activeElement.tagName === 'INPUT')) return;
+      refresh();
+    }, 20000);
+  }
+
+  function syncExportRiders() {
+    const sel = $('expRider');
+    const prev = sel.value;
+    sel.replaceChildren(
+      new Option('All riders', 'all'),
+      new Option('Unassigned only', 'unassigned')
+    );
+    riders.forEach((r) => {
+      sel.append(new Option(riderLabel(r) + (r.vehicle_type ? ' (' + r.vehicle_type + ')' : ''), r.id));
+    });
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+
+    const mgrSel = $('mgrRider');
+    const prevMgr = mgrSel.value;
+    mgrSel.replaceChildren(new Option('Choose a rider…', ''));
+    riders.forEach((r) => {
+      const plateTag = r.plate_no ? ' [' + r.plate_no + ']' : ' [No plate]';
+      mgrSel.append(new Option(riderLabel(r) + plateTag, r.id));
+    });
+    if ([...mgrSel.options].some((o) => o.value === prevMgr)) mgrSel.value = prevMgr;
+  }
+
+  async function refresh() {
+    listError('');
+    const f = $('filter').value;
+    let q = db.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
+    if (f === 'active') q = q.in('status', ACTIVE);
+    else if (f !== 'all') q = q.eq('status', f);
+
+    const [r, o, a] = await Promise.all([
+      db.from('riders').select('id, credit_balance, cash_on_hand, vehicle_type, vehicle_color_make, plate_no, is_active, last_seen_at, profiles(full_name, avatar_url)'),
+      q,
+      db.from('orders').select('id, rider_id, tracking_code').in('status', ['assigned', 'picked_up'])
+    ]);
+    const failed = r.error || o.error || a.error;
+    if (failed) { listError(failed.message); return; }
+    riders = r.data || [];
+    activeJobs = a.data || [];
+    await loadLimits();
+    syncExportRiders();
+    render(o.data || []);
+    await loadTopups();
+    await loadFees();
+    if ($('tipHistory').open) await loadTipHistory();
+  }
+
+  /* Credit Top-up Approval */
+  function topupError(t) { const e = $('topupError'); e.textContent = t || ''; e.hidden = !t; }
+
+  async function loadTopups() {
+    const { data, error } = await db.from('credit_topups')
+      .select('id, rider_id, amount, payment_method, reference_no, created_at')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true });
+    if (error) { topupError(error.message); return; }
+    topupError('');
+    const list = data || [];
+    $('topupCount').textContent = String(list.length);
+    const box = $('topups');
+    box.replaceChildren();
+    if (!list.length) { box.append(h('div', { class: 'muted line' }, 'No pending requests.')); return; }
+    list.forEach((t) => box.append(topupRow(t)));
+  }
+
+  function topupRow(t) {
+    const rider = riders.find((r) => r.id === t.rider_id);
+    const name = rider ? riderLabel(rider) : 'Rider ' + t.rider_id.slice(0, 4);
+    const approve = h('button', { class: 'primary', type: 'button', onclick: () => decide(true) }, 'Approve');
+    const reject = h('button', { class: 'danger', type: 'button', onclick: () => decide(false) }, 'Reject');
+
+    async function decide(ok) {
+      const details = name + '\n' + peso(t.amount) + ' via ' + t.payment_method + '\nRef: ' + t.reference_no;
+      const question = ok
+        ? 'Have you received this payment? Approving adds the credit now.\n\n' + details
+        : 'Reject this request? No credit will be added.\n\n' + details;
+      if (!confirm(question)) return;
+      approve.disabled = reject.disabled = true;
+      const { error } = await db.rpc(ok ? 'approve_credit_topup' : 'reject_credit_topup', { p_topup_id: t.id });
+      if (error) {
+        alert(error.code === '23505'
+          ? 'This reference number was already approved before. Reject this request.'
+          : error.message);
+      }
+      await refresh();
+    }
+
+    return h('div', { class: 'line', style: 'border-top:1px solid var(--line); padding-top:10px; margin-top:10px' },
+      h('div', { class: 'top' }, h('strong', {}, name), h('strong', {}, peso(t.amount))),
+      h('div', {}, t.payment_method + ' Ref: ', h('strong', {}, t.reference_no)),
+      h('div', { class: 'muted' }, 'Requested ' + when(t.created_at) +
+        (rider ? ' · current credit ' + peso(rider.credit_balance || 0) : '')),
+      h('div', { class: 'row' }, approve, reject));
+  }
+
+  /* Cancellation fees */
+  function feeError(t) { const e = $('feeError'); e.textContent = t || ''; e.hidden = !t; }
+
+  async function loadFees() {
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [pending, recent, debts] = await Promise.all([
+      db.from('orders').select('*').eq('cancel_fee_status', 'pending').order('cancelled_at', { ascending: true }),
+      db.from('orders').select('customer_id, rider_id').in('cancel_fee_status', ['pending', 'approved']).gte('cancelled_at', since),
+      db.from('profiles').select('id, full_name, phone, unpaid_penalty').gt('unpaid_penalty', 0)
+    ]);
+    const err = pending.error || recent.error || debts.error;
+    if (err) { feeError(err.message); return; }
+    feeError('');
+
+    const list = pending.data || [];
+    $('feeCount').textContent = String(list.length);
+    const box = $('fees');
+    box.replaceChildren();
+    if (!list.length) box.append(h('div', { class: 'muted line' }, 'No fees waiting.'));
+    list.forEach((o) => {
+      const pair = (recent.data || []).filter((x) => x.customer_id === o.customer_id && x.rider_id === o.rider_id).length;
+      box.append(feeRow(o, pair));
+    });
+
+    const owed = $('debts');
+    const rows = [];
+    if (!(debts.data || []).length) rows.push(h('div', { class: 'muted' }, 'Nothing unpaid.'));
+    for (const p of debts.data || []) {
+      const last = await db.from('orders').select('sender_name, sender_phone').eq('customer_id', p.id)
+        .order('created_at', { ascending: false }).limit(1);
+      const o = (last.data && last.data[0]) || {};
+      const name = p.full_name || o.sender_name || ('Customer ' + p.id.slice(0, 4));
+      rows.push(h('div', { class: 'row' },
+        h('div', { style: 'flex:2' }, h('strong', {}, name), ' ', o.sender_phone ? tel(o.sender_phone) : '',
+          h('div', { class: 'muted' }, peso(p.unpaid_penalty) + (Number(p.unpaid_penalty) >= 100 ? ' · booking paused' : ''))),
+        h('button', { type: 'button', onclick: async () => {
+          if (!confirm('Have you received the unpaid fee from ' + name + '?')) return;
+          const { data, error } = await db.rpc('admin_mark_penalty_paid', { p_customer: p.id });
+          alert(error ? error.message : 'Marked as paid: ' + peso(data));
+          await refresh();
+        } }, 'Mark as paid')));
+    }
+    owed.replaceChildren(...rows);   // replace once, so overlapping refreshes cannot duplicate rows
+  }
+
+  function feeRow(o, pair) {
+    const rider = riders.find((r) => r.id === o.rider_id);
+    const name = rider ? riderLabel(rider) : 'Rider';
+    const mins = (from, to) => from && to ? Math.round((new Date(to) - new Date(from)) / 60000) : null;
+    const afterAssign = mins(o.accepted_at, o.cancelled_at);
+    const waited = mins(o.arrived_pickup_at, o.cancelled_at);
+    const evidence = [
+      o.cancel_type === 'sender_no_show' ? 'Sender no-show' : 'Late cancellation',
+      afterAssign === null ? null : afterAssign + ' min after assignment',
+      waited === null ? 'rider did not mark arrival' : 'rider arrived ' + waited + ' min before cancel',
+      o.arrived_distance_km === null || o.arrived_distance_km === undefined ? null : o.arrived_distance_km + ' km from pickup when marked'
+    ].filter(Boolean).join(' · ');
+    const flag = pair >= 3 ? 'REVIEW: ' + pair + ' fees between this customer and rider in 30 days'
+      : pair === 2 ? 'Watch: 2nd fee between this customer and rider in 30 days' : '';
+
+    const approve = h('button', { class: 'primary', type: 'button', onclick: () => decide(true) }, 'Approve ' + peso(o.cancellation_fee));
+    const waive = h('button', { class: 'danger', type: 'button', onclick: () => decide(false) }, 'Waive');
+    async function decide(ok) {
+      let question = ok
+        ? 'Approve? ' + name + ' gets ' + peso(o.cancellation_fee) + ' wallet credit and the customer owes it.'
+        : 'Waive this fee? Nothing is charged or credited.';
+      if (ok && flag.startsWith('REVIEW')) question = flag + '. Have you checked these?\n\n' + question;
+      if (!confirm(question)) return;
+      approve.disabled = waive.disabled = true;
+      const { error } = await db.rpc('admin_decide_cancel_fee', { p_order: o.id, p_approve: ok });
+      if (error) alert(error.message);
+      await refresh();
+    }
+    return h('div', { class: 'line', style: 'border-top:1px solid var(--line); padding-top:10px; margin-top:10px' },
+      h('div', { class: 'top' }, h('strong', {}, o.tracking_code), h('strong', {}, peso(o.cancellation_fee))),
+      h('div', {}, o.sender_name, ' ', tel(o.sender_phone), ' → rider ' + name),
+      h('div', { class: 'muted' }, evidence),
+      flag ? h('div', { class: 'msg' }, flag) : null,
+      h('div', { class: 'row' }, approve, waive));
+  }
+
+  /* Booking limits and blocks */
+  let limitRows = [];
+
+  async function loadLimits() {
+    const { data, error } = await db.rpc('admin_booking_limits');
+    const err = $('limitError');
+    err.textContent = error ? error.message : '';
+    err.hidden = !error;
+    if (error) return;
+    limitRows = data || [];
+    $('limitCount').textContent = String(limitRows.length);
+    const rows = limitRows.map((c) => {
+      const state = [
+        c.blocked ? 'BLOCKED' + (c.blocked_reason ? ': ' + c.blocked_reason : '') : null,
+        c.paused_until ? 'Paused until ' + when(c.paused_until) : null,
+        c.max_active || c.max_daily ? 'Limits: ' + (c.max_active || 5) + ' ongoing, ' + (c.max_daily || 20) + ' a day' : null
+      ].filter(Boolean).join(' · ');
+      return h('div', { class: 'line', style: 'border-top:1px solid var(--line); padding-top:10px; margin-top:10px' },
+        h('div', {}, h('strong', {}, c.name), ' ', c.login || ''),
+        h('div', { class: 'muted' }, state),
+        h('div', { class: 'row' },
+          c.blocked ? h('button', { type: 'button', onclick: () => setBlock(c.customer_id, c.name, false) }, 'Unblock') : null,
+          c.paused_until ? h('button', { type: 'button', onclick: () => liftPause(c) }, 'Lift pause') : null,
+          h('button', { type: 'button', onclick: () => changeLimits(c.customer_id, c.name) }, 'Change limits')));
+    });
+    $('limits').replaceChildren(...(rows.length ? rows : [h('div', { class: 'muted line' }, 'No blocked, paused or special accounts.')]));
+  }
+
+  async function saveLimits(id, values) {
+    const now = limitRows.find((c) => c.customer_id === id) || {};
+    const next = { max_active: now.max_active ?? null, max_daily: now.max_daily ?? null,
+      blocked: Boolean(now.blocked), blocked_reason: now.blocked_reason ?? null, ...values };
+    const { error } = await db.rpc('admin_set_customer_limits', { p_customer: id, p_max_active: next.max_active,
+      p_max_daily: next.max_daily, p_blocked: next.blocked, p_reason: next.blocked_reason });
+    if (error) alert(error.message);
+    await refresh();
+  }
+
+  async function setBlock(id, name, blocked) {
+    if (!blocked) {
+      if (confirm('Allow ' + name + ' to book again?')) await saveLimits(id, { blocked: false, blocked_reason: null });
+      return;
+    }
+    const reason = prompt('Block ' + name + ' from booking?\nEnter the reason:');
+    if (reason === null) return;
+    if (!reason.trim()) { alert('A reason is required.'); return; }
+    await saveLimits(id, { blocked: true, blocked_reason: reason.trim() });
+  }
+
+  async function changeLimits(id, name) {
+    const now = limitRows.find((c) => c.customer_id === id) || {};
+    const ask = (label, current, standard) => {
+      const v = prompt(name + '\n' + label + ' (standard ' + standard + '):', String(current || standard));
+      if (v === null) return undefined;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 1000) { alert('Enter a whole number from 1 to 1000.'); return undefined; }
+      return n === standard ? null : n;
+    };
+    const active = ask('Ongoing bookings allowed', now.max_active, 5);
+    if (active === undefined) return;
+    const daily = ask('Bookings allowed per day', now.max_daily, 20);
+    if (daily === undefined) return;
+    await saveLimits(id, { max_active: active, max_daily: daily });
+  }
+
+  async function liftPause(c) {
+    if (!confirm('Lift the cancellation pause for ' + c.name + '?')) return;
+    const { error } = await db.rpc('admin_lift_pause', { p_customer: c.customer_id });
+    if (error) alert(error.message);
+    await refresh();
+  }
+
+  /* Tips */
+  const TIP_BY = { cash: 'cash', gcash: 'GCash', maya: 'Maya' };
+  function tipState(o) {
+    if (o.status === 'cancelled') return o.tip_status === 'received' ? 'cancelled, rider must return it' : 'cancelled, no tip due';
+    return { received: 'received', not_received: 'NOT received' }[o.tip_status] || 'not yet confirmed';
+  }
+
+  // tipped bookings within the chosen dates (Philippine time); blank dates mean no limit
+  function tipQuery(fromDate, toDate) {
+    let q = db.from('orders')
+      .select('tracking_code, created_at, status, rider_id, sender_name, tip_amount, tip_method, tip_status, tip_reference, tip_confirmed_at')
+      .gt('tip_amount', 0).order('created_at', { ascending: false });
+    if (fromDate) q = q.gte('created_at', fromDate + 'T00:00:00+08:00');
+    if (toDate) q = q.lte('created_at', toDate + 'T23:59:59.999+08:00');
+    return q;
+  }
+  const tipDatesWrong = (from, to) => Boolean(from && to && from > to);
+  const tipRider = (id) => { const r = riders.find((x) => x.id === id); return r ? riderLabel(r) : id ? 'Rider ' + id.slice(0, 4) : 'No rider yet'; };
+  let tipRequest = 0;   // only the latest request may update the list
+
+  async function loadTipHistory() {
+    const box = $('tipList');
+    const request = ++tipRequest;
+    const from = $('tipFrom').value;
+    const to = $('tipTo').value;
+    if (tipDatesWrong(from, to)) { box.replaceChildren(h('div', { class: 'msg' }, 'From date cannot be later than To date.')); return; }
+    const { data, error } = await tipQuery(from, to).limit(1000);
+    if (request !== tipRequest) return;
+    if (error) { box.replaceChildren(h('div', { class: 'msg' }, error.message)); return; }
+    const rows = data || [];
+    const got = rows.filter((o) => o.tip_status === 'received' && o.status !== 'cancelled');
+    const total = got.reduce((sum, o) => sum + Number(o.tip_amount), 0);
+    box.replaceChildren(
+      h('div', { class: 'line' }, h('strong', {}, 'Reported received: ' + peso(total)), ' (' + got.length + ' of ' + rows.length + ' tipped bookings)'),
+      ...(rows.length === 1000 ? [h('div', { class: 'muted' }, 'List and total cover the latest 1,000 only. Choose a shorter date range, or download the CSV for all rows.')] : []),
+      ...(rows.length ? rows.map((o) => h('div', { class: 'line', style: 'border-top:1px solid var(--line); padding-top:8px' },
+          h('div', {}, h('strong', {}, o.tracking_code), ' · ' + peso(o.tip_amount) + ' by ' + TIP_BY[o.tip_method] + ' · ' + tipState(o)),
+          h('div', { class: 'muted' }, when(o.created_at) + ' · ' + o.sender_name + ' → ' + tipRider(o.rider_id) +
+            (o.tip_reference ? ' · ref ' + o.tip_reference : ''))))
+        : [h('div', { class: 'muted line' }, from || to ? 'No tips for these dates.' : 'No tips yet.')]));
+  }
+  /* Tip date filter and CSV download */
+  function markTipPreset(name) {
+    document.querySelectorAll('.tip-presets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tipPreset === name)));
+  }
+  function tipDatesChanged(preset) {
+    markTipPreset(preset);
+    $('tipExportMsg').textContent = '';
+    loadTipHistory();
+  }
+  markTipPreset('clear');
+  ['tipFrom', 'tipTo'].forEach((id) => $(id).addEventListener('change', () => tipDatesChanged('')));
+
+  document.querySelectorAll('.tip-presets button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.tipPreset;
+      const today = phDateString(new Date());
+      // calendar arithmetic on the Philippine date
+      const shift = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+      const monthStart = today.slice(0, 8) + '01';
+      const sinceMonday = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
+      const lastMonthEnd = shift(monthStart, -1);
+      const [from, to] = {
+        today: [today, today],
+        yesterday: [shift(today, -1), shift(today, -1)],
+        week: [shift(today, -sinceMonday), today],
+        '7days': [shift(today, -6), today],
+        month: [monthStart, today],
+        lastmonth: [lastMonthEnd.slice(0, 8) + '01', lastMonthEnd],
+        clear: ['', '']
+      }[preset];
+      $('tipFrom').value = from;
+      $('tipTo').value = to;
+      tipDatesChanged(preset);
+    });
+  });
+
+  $('tipExportBtn').addEventListener('click', async () => {
+    const from = $('tipFrom').value;
+    const to = $('tipTo').value;
+    const msg = $('tipExportMsg');
+    const btn = $('tipExportBtn');
+    if (tipDatesWrong(from, to)) { msg.textContent = 'From date cannot be later than To date.'; return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Preparing export…';
+    msg.textContent = '';
+
+    try {
+      // read in pages, because the database returns a limited number of rows per request
+      const rows = [];
+      for (;;) {
+        const { data, error } = await tipQuery(from, to).range(rows.length, rows.length + 999);
+        if (error) { msg.textContent = 'Export failed: ' + error.message; return; }
+        if (!data || !data.length) break;
+        rows.push(...data);
+      }
+      if (!rows.length) { msg.textContent = 'No tips found for those dates.'; return; }
+
+      const headers = ['Tracking Code', 'Booked At (PH)', 'Booking Status', 'Rider', 'Sender Name',
+        'Rider Tip (PHP)', 'Tip Method', 'Tip Status', 'Tip Reference', 'Tip Confirmed At (PH)'];
+      const ph = (t) => t ? new Date(t).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : '';
+      const lines = [headers, ...rows.map((o) => [
+        o.tracking_code,
+        ph(o.created_at),
+        LABEL[o.status] || o.status,
+        tipRider(o.rider_id),
+        o.sender_name || '',
+        o.tip_amount,
+        o.tip_method ? TIP_BY[o.tip_method] : '',
+        tipState(o),
+        o.tip_reference || '',
+        ph(o.tip_confirmed_at)
+      ])].map((line) => line.map(csvCell).join(','));
+
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tips_' + (from || to ? (from || 'start') + '_to_' + (to || phDateString(new Date())) : 'all_' + phDateString(new Date())) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      msg.textContent = 'Exported ' + rows.length + (rows.length === 1 ? ' tipped booking.' : ' tipped bookings.');
+    } catch (err) {
+      msg.textContent = 'Export error: ' + (err.message || err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download Tips (.csv)';
+    }
+  });
+
+  $('tipHistory').addEventListener('toggle', () => { if ($('tipHistory').open) loadTipHistory(); });
+
+  function render(orders) {
+    const box = $('orders');
+    box.replaceChildren();
+    $('count').textContent = orders.length + (orders.length === 1 ? ' order' : ' orders');
+    if (!orders.length) { box.append(h('div', { class: 'card muted' }, 'No orders here yet.')); return; }
+    orders.forEach((o) => box.append(card(o)));
+  }
+
+  // same rules as assign_rider in the database, which still has the final say
+  const commissionNeeded = (o) =>
+    (Math.round(Number(o.delivery_fee || 0) * 20) + Math.round(Number(o.rolled_over_penalty || 0) * 100)) / 100;
+  const vehicleKey = (v) => String(v || '').trim().toLowerCase();
+
+  function whyNot(r, o) {
+    if (vehicleKey(r.vehicle_type) !== vehicleKey(o.vehicle_type)) return r.vehicle_type ? 'has ' + r.vehicle_type : 'no vehicle type';
+    const job = activeJobs.find((j) => j.rider_id === r.id && j.id !== o.id);
+    if (job) return 'busy with ' + job.tracking_code;
+    if (Number(r.credit_balance || 0) < commissionNeeded(o)) return 'credit only ' + peso(r.credit_balance || 0);
+    if (Number(o.cod_amount) > 0 && Number(r.cash_on_hand || 0) < Number(o.cod_amount)) return 'COD limit ' + peso(r.cash_on_hand || 0);
+    return '';
+  }
+
+  function card(o) {
+    const open = o.status === 'booked' || o.status === 'assigned';
+    const rider = riders.find((r) => r.id === o.rider_id);
+
+    const parcel = [o.parcel_description, o.parcel_size,
+      o.parcel_weight_kg ? o.parcel_weight_kg + ' kg' : null,
+      o.is_fragile ? 'FRAGILE' : null].filter(Boolean).join(' · ');
+
+    const money = peso(o.delivery_fee) + ' · fee by ' + o.payment_method + ' (' + o.payment_status + ') · payer: ' + (o.fee_payer || 'sender') +
+      (Number(o.tip_amount) > 0 ? ' · rider tip ' + peso(o.tip_amount) + ' by ' + TIP_BY[o.tip_method] + ': ' + tipState(o) : '') +
+      (Number(o.cod_amount) > 0 ? ' · collect ' + peso(o.cod_amount) + ' from recipient' : '');
+
+    const vehDetails = rider
+      ? [rider.vehicle_color_make, rider.plate_no ? 'Plate: ' + rider.plate_no : null].filter(Boolean).join(' · ')
+      : '';
+    const riderText = rider
+      ? riderLabel(rider) + (vehDetails ? ' (' + vehDetails + ')' : '')
+      : 'Not assigned';
+
+    const kids = [
+      h('div', { class: 'top' },
+        h('strong', {}, o.tracking_code),
+        h('span', { class: 'badge ' + o.status }, LABEL[o.status] || o.status)),
+      h('div', { class: 'muted' }, 'Booked ' + when(o.created_at) + ' · ' + o.distance_km + ' km'),
+      h('div', { class: 'line' }, h('strong', {}, 'From: '), o.sender_name, ' ', tel(o.sender_phone),
+        h('div', { class: 'muted' }, o.pickup_address + (o.pickup_notes ? ' (' + o.pickup_notes + ')' : ''))),
+      h('div', { class: 'line' }, h('strong', {}, 'To: '), o.recipient_name, ' ', tel(o.recipient_phone),
+        h('div', { class: 'muted' }, o.dropoff_address + (o.dropoff_notes ? ' (' + o.dropoff_notes + ')' : ''))),
+      h('div', { class: 'line' }, h('strong', {}, 'Parcel: '), parcel),
+      h('div', { class: 'line' }, h('strong', {}, 'Money: '), money),
+      h('div', { class: 'line' }, h('strong', {}, 'Rider: '), riderText)
+    ];
+
+    if (open) {
+      const choice = picked[o.id] || (picked[o.id] = {});
+      const sel = h('select', { 'aria-label': 'Choose rider', onchange: () => { choice.rider = sel.value; } },
+        h('option', { value: '' }, 'Choose rider…'));
+      const checked = riders.filter((r) => r.is_active).map((r) => ({ r, no: whyNot(r, o) }))
+        .sort((x, y) => Boolean(x.no) - Boolean(y.no) || Boolean(isLive(y.r)) - Boolean(isLive(x.r)));
+      const wanted = choice.rider || o.rider_id;
+      checked.forEach(({ r, no }) => {
+        const op = h('option', { value: r.id, disabled: Boolean(no) },
+          riderLabel(r) + (no ? ' · ' + no : isLive(r) ? ' · location live' : ''));
+        if (r.id === wanted && !no) op.selected = true;
+        sel.append(op);
+      });
+      kids.push(h('div', { class: 'muted line' }, 'Needs: ' + (o.vehicle_type || 'motorcycle') +
+        ' · rider credit ' + peso(commissionNeeded(o)) +
+        (Number(o.cod_amount) > 0 ? ' · COD limit ' + peso(o.cod_amount) : '')));
+      if (!checked.some((c) => !c.no)) kids.push(h('div', { class: 'msg' }, 'No rider can take this booking right now. Open the list to see why.'));
+      const why = h('select', { 'aria-label': 'Cancel reason', onchange: () => { choice.reason = why.value; } },
+        h('option', { value: 'other' }, 'Cancel reason: rider or other (no fee)'),
+        h('option', { value: 'customer_request' }, 'Cancel reason: customer asked'),
+        o.status === 'assigned' ? h('option', { value: 'sender_no_show' }, 'Cancel reason: sender no-show') : null);
+      if (choice.reason && [...why.options].some((x) => x.value === choice.reason)) why.value = choice.reason;
+      if (o.arrived_pickup_at) kids.push(h('div', { class: 'muted line' }, 'Rider arrived at pickup ' + when(o.arrived_pickup_at)));
+      kids.push(h('div', { class: 'row' }, why));
+      kids.push(h('div', { class: 'row' },
+        sel,
+        h('button', { class: 'primary', type: 'button', onclick: async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          await assign(o, sel.value);
+          btn.disabled = false;
+        } },
+          o.status === 'assigned' ? 'Reassign' : 'Assign'),
+        h('button', { class: 'danger', type: 'button', onclick: () => cancelOrder(o, why.value) }, 'Cancel')));
+    }
+    if (o.customer_id) {
+      const blocked = limitRows.some((c) => c.customer_id === o.customer_id && c.blocked);
+      if (blocked) kids.push(h('div', { class: 'msg' }, 'This customer is blocked from making new bookings.'));
+      kids.push(h('div', { class: 'row' },
+        h('button', { class: blocked ? 'primary' : 'danger', type: 'button', onclick: () => setBlock(o.customer_id, o.sender_name, !blocked) },
+          blocked ? 'Unblock customer' : 'Block customer'),
+        h('button', { type: 'button', onclick: () => changeLimits(o.customer_id, o.sender_name) }, 'Booking limits')));
+    }
+    return h('div', { class: 'card' }, kids);
+  }
+
+  async function assign(o, riderId) {
+    if (!riderId) { alert('Choose a rider first.'); return; }
+    const { error } = await db.rpc('assign_rider', { p_order: o.id, p_rider: riderId });
+    if (error) alert(error.message);
+    else delete picked[o.id];
+    await refresh();
+  }
+
+  async function cancelOrder(o, reason) {
+    const text = { other: 'rider or other, no fee', customer_request: 'customer asked', sender_no_show: 'sender no-show' }[reason];
+    if (!confirm('Cancel order ' + o.tracking_code + '?\nReason: ' + text)) return;
+    const { data, error } = await db.rpc('admin_cancel_order', { p_order: o.id, p_reason: reason });
+    if (error) alert(error.message);
+    else if (data && data.fee > 0) alert('Cancelled. A ' + peso(data.fee) + ' fee is waiting under Cancellation Fees to Review.');
+    await refresh();
+  }
+
+  function csvCell(val) {
+    if (val === null || val === undefined) return '""';
+    let s = String(val);
+    // stop Excel running customer-typed text as a formula (plain phone numbers are left as they are)
+    if (/^\s*[=+\-@]/.test(s) && !/^\+?\d+$/.test(s)) s = "'" + s;
+    s = s.replace(/"/g, '""');
+    return '"' + s + '"';
+  }
+
+  $('exportBtn').addEventListener('click', async () => {
+    const status = $('expStatus').value;
+    const riderId = $('expRider').value;
+    const fromDate = $('expFrom').value;
+    const toDate = $('expTo').value;
+    const msg = $('exportMsg');
+    const btn = $('exportBtn');
+
+    if (fromDate && toDate && fromDate > toDate) {
+      msg.textContent = 'From date cannot be later than To date.';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Preparing export…';
+    msg.textContent = '';
+
+    try {
+      let q = db.from('orders').select('*').order('created_at', { ascending: false }).limit(5000);
+      if (status !== 'all') q = q.eq('status', status);
+      if (riderId === 'unassigned') q = q.is('rider_id', null);
+      else if (riderId !== 'all') q = q.eq('rider_id', riderId);
+      if (fromDate) q = q.gte('created_at', fromDate + 'T00:00:00+08:00');
+      if (toDate) q = q.lte('created_at', toDate + 'T23:59:59.999+08:00');
+
+      const { data, error } = await q;
+      if (error) { msg.textContent = 'Export failed: ' + error.message; return; }
+      const rows = data || [];
+      if (!rows.length) { msg.textContent = 'No deliveries found matching those filters.'; return; }
+
+      const riderMap = new Map(riders.map((r) => [r.id, riderLabel(r)]));
+      const headers = [
+        'Tracking Code',
+        'Booked At (PH)',
+        'Status',
+        'Rider',
+        'Vehicle Type',
+        'Sender Name',
+        'Sender Phone',
+        'Pickup Address',
+        'Pickup Notes',
+        'Recipient Name',
+        'Recipient Phone',
+        'Drop-off Address',
+        'Drop-off Notes',
+        'Parcel Description',
+        'Parcel Size',
+        'Weight (kg)',
+        'Fragile',
+        'Distance (km)',
+        'Delivery Fee (PHP)',
+        'Fee Payer',
+        'Payment Method',
+        'Payment Status',
+        'COD Amount (PHP)',
+        'Rider Tip (PHP)',
+        'Tip Method',
+        'Tip Status',
+        'Tip Reference',
+        'Tip Confirmed At (PH)'
+      ];
+
+      const lines = [headers.map(csvCell).join(',')];
+      rows.forEach((o) => {
+        const rName = o.rider_id ? (riderMap.get(o.rider_id) || o.rider_id) : 'Unassigned';
+        const line = [
+          o.tracking_code,
+          o.created_at ? new Date(o.created_at).toLocaleString('en-PH') : '',
+          LABEL[o.status] || o.status,
+          rName,
+          o.vehicle_type || '',
+          o.sender_name || '',
+          o.sender_phone || '',
+          o.pickup_address || '',
+          o.pickup_notes || '',
+          o.recipient_name || '',
+          o.recipient_phone || '',
+          o.dropoff_address || '',
+          o.dropoff_notes || '',
+          o.parcel_description || '',
+          o.parcel_size || '',
+          o.parcel_weight_kg ?? '',
+          o.is_fragile ? 'Yes' : 'No',
+          o.distance_km ?? '',
+          o.delivery_fee ?? 0,
+          o.fee_payer || 'sender',
+          o.payment_method || '',
+          o.payment_status || '',
+          o.cod_amount ?? 0,
+          o.tip_amount ?? 0,
+          o.tip_method ? TIP_BY[o.tip_method] : '',
+          o.tip_status ? tipState(o) : '',
+          o.tip_reference || '',
+          o.tip_confirmed_at ? new Date(o.tip_confirmed_at).toLocaleString('en-PH') : ''
+        ];
+        lines.push(line.map(csvCell).join(','));
+      });
+
+      const csvContent = '\uFEFF' + lines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = 'deliveries_' + status + '_' + stamp + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      msg.textContent = 'Exported ' + rows.length + (rows.length === 1 ? ' delivery.' : ' deliveries.');
+    } catch (err) {
+      msg.textContent = 'Export error: ' + (err.message || err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download Spreadsheet (.csv)';
+    }
+  });
+
+  /* Rider Photo & Plate Management */
+  $('mgrRider').addEventListener('change', () => {
+    $('mgrMsg').textContent = '';
+    $('mgrPhoto').value = '';
+    const r = riders.find((x) => x.id === $('mgrRider').value);
+    if (!r) {
+      $('mgrColorMake').value = '';
+      $('mgrPlate').value = '';
+      $('mgrPreview').hidden = true;
+      return;
+    }
+    $('mgrColorMake').value = r.vehicle_color_make || '';
+    $('mgrPlate').value = r.plate_no || '';
+
+    const avatar = r.profiles && r.profiles.avatar_url;
+    if (avatar) {
+      $('mgrPreview').src = avatar;
+      $('mgrPreview').hidden = false;
+    } else {
+      $('mgrPreview').hidden = true;
+    }
+  });
+
+  $('saveRiderBtn').addEventListener('click', async () => {
+    const riderId = $('mgrRider').value;
+    const plate = $('mgrPlate').value.trim().toUpperCase();
+    const file = $('mgrPhoto').files && $('mgrPhoto').files[0];
+    const msg = $('mgrMsg');
+    const btn = $('saveRiderBtn');
+
+    if (!riderId) { msg.textContent = 'Please select a rider first.'; return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    msg.textContent = '';
+
+    try {
+      const colorMake = $('mgrColorMake').value.trim();
+      const { error: plateErr } = await db
+        .from('riders')
+        .update({ vehicle_color_make: colorMake || null, plate_no: plate || null })
+        .eq('id', riderId);
+
+      if (plateErr) throw plateErr;
+
+      if (file) {
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const filePath = `${riderId}/verified_avatar.${ext}`;
+        const { error: upErr } = await db.storage
+          .from('avatars')
+          .upload(filePath, file, { upsert: true });
+        if (upErr) throw upErr;
+
+        const { data: urlData } = db.storage.from('avatars').getPublicUrl(filePath);
+        const freshUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+        const { error: profErr } = await db
+          .from('profiles')
+          .update({ avatar_url: freshUrl })
+          .eq('id', riderId);
+        if (profErr) throw profErr;
+
+        $('mgrPreview').src = freshUrl;
+        $('mgrPreview').hidden = false;
+      }
+
+      $('mgrPhoto').value = '';
+      msg.textContent = 'Rider profile saved!';
+      await refresh();
+    } catch (err) {
+      msg.textContent = 'Save failed: ' + (err.message || err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Rider Photo & Plate';
+    }
+  });
+
+  (async () => {
+    if (isRecovering) {
+      openResetView();
+      return;
+    }
+    const { data } = await db.auth.getSession();
+    if (data && data.session && !isRecovering) await enter(data.session.user);
+    else showView('login');
+  })();
+</script>
+</body>
+</html>
