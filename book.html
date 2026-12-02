@@ -641,7 +641,7 @@ function afterSend() {
   badCodes = 0;
   captchaToken = null;
   if (window.turnstile && turnstileId !== null) { try { window.turnstile.reset(turnstileId); } catch (e) {} }
-  startCooldown(OTP_COOLDOWN_S);
+  $('resendOtpBtn').disabled = false;
 }
 
 function initCaptcha() {
@@ -656,18 +656,11 @@ function initCaptcha() {
 }
 window.addEventListener('load', () => {
   initCaptcha();
-  // keep the cooldown running across page reloads
-  const log = otpLog();
-  if (log.length) {
-    const left = OTP_COOLDOWN_S - Math.floor((Date.now() - log[log.length - 1]) / 1000);
-    if (left > 0) startCooldown(left);
-  }
 });
 
 async function triggerSendOtp() {
   showAuthMsg('');
   if ($('hpWebsite').value) return;                       // honeypot tripped: silently ignore
-  if (cooldownTimer) { showAuthMsg('Please wait before requesting another OTP.', true); return; }
   if (otpLog().length >= OTP_MAX_PER_HOUR) {
     showAuthMsg('Too many OTP requests. Please try again in an hour.', true);
     return;
@@ -688,6 +681,7 @@ async function triggerSendOtp() {
     }
     btn.disabled = true;
     btn.textContent = 'Sending OTP…';
+    $('resendOtpBtn').disabled = true;
     const { error } = await db.auth.signInWithOtp({
       email,
       options: {
@@ -715,6 +709,7 @@ async function triggerSendOtp() {
     const fullPhone = '+63' + mobile;
     btn.disabled = true;
     btn.textContent = 'Sending SMS OTP…';
+    $('resendOtpBtn').disabled = true;
     const { error } = await db.auth.signInWithOtp({
       phone: fullPhone,
       options: {
