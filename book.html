@@ -718,9 +718,12 @@ async function triggerSendOtp() {
     btn.textContent = 'Send OTP';
     afterSend();
     if (error) {
-      showAuthMsg(/exceeded allowed otp/i.test(error.message || '')
+      const em = error.message || '';
+      showAuthMsg(/exceeded allowed otp/i.test(em)
         ? 'Exceeded allowed OTP requests. Call 09981809349 to unlock.'
-        : (error.message || 'Could not send SMS OTP.'), true);
+        : /unavailable due to hook/i.test(em)
+          ? 'We could not send your OTP. If you have requested several codes already, call 09981809349 to unlock.'
+          : (em || 'Could not send SMS OTP.'), true);
       return;
     }
     pendingTarget = fullPhone;
