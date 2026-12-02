@@ -661,10 +661,6 @@ window.addEventListener('load', () => {
 async function triggerSendOtp() {
   showAuthMsg('');
   if ($('hpWebsite').value) return;                       // honeypot tripped: silently ignore
-  if (otpLog().length >= OTP_MAX_PER_HOUR) {
-    showAuthMsg('Too many OTP requests. Please try again in an hour.', true);
-    return;
-  }
   if (CAPTCHA_ON && !captchaToken) {
     showAuthMsg('Please complete the human check first.', true);
     return;
