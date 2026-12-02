@@ -600,44 +600,13 @@ document.querySelectorAll('.auth-tab').forEach((tab) => {
 });
 
 /* ---- OTP abuse protection (client-side layer only; real enforcement must be server-side) ---- */
-const OTP_COOLDOWN_S = 60, OTP_MAX_PER_HOUR = 5, OTP_MAX_BAD_CODES = 5;
+const OTP_MAX_BAD_CODES = 5;
 const CAPTCHA_ON = Boolean(APP_CONFIG.TURNSTILE_SITE_KEY);
-let turnstileId = null, captchaToken = null, cooldownTimer = null, badCodes = 0;
+let turnstileId = null, captchaToken = null, badCodes = 0;
 
 function captchaOpt() { return captchaToken ? { captchaToken } : {}; }
 
-function otpLog() {
-  try {
-    const now = Date.now();
-    return JSON.parse(localStorage.getItem('vip_otp_log') || '[]').filter((t) => now - t < 3600000);
-  } catch (e) { return []; }
-}
-function otpLogAdd() {
-  try { localStorage.setItem('vip_otp_log', JSON.stringify(otpLog().concat(Date.now()))); } catch (e) {}
-}
-
-function startCooldown(seconds) {
-  clearInterval(cooldownTimer);
-  const send = $('sendOtpBtn'), resend = $('resendOtpBtn');
-  let left = seconds;
-  const tick = () => {
-    if (left <= 0) {
-      clearInterval(cooldownTimer);
-      cooldownTimer = null;
-      send.disabled = false; resend.disabled = false;
-      send.textContent = 'Send OTP'; resend.textContent = 'Resend OTP';
-      return;
-    }
-    send.disabled = true; resend.disabled = true;
-    send.textContent = 'Wait ' + left + 's…'; resend.textContent = 'Resend in ' + left + 's';
-    left--;
-  };
-  tick();
-  if (left > 0) cooldownTimer = setInterval(tick, 1000);
-}
-
 function afterSend() {
-  otpLogAdd();
   badCodes = 0;
   captchaToken = null;
   if (window.turnstile && turnstileId !== null) { try { window.turnstile.reset(turnstileId); } catch (e) {} }
@@ -720,9 +689,9 @@ async function triggerSendOtp() {
     if (error) {
       const em = error.message || '';
       showAuthMsg(/exceeded allowed otp/i.test(em)
-        ? 'Exceeded allowed OTP requests. Call 09981809349 to unlock.'
-        : /unavailable due to hook/i.test(em)
-          ? 'We could not send your OTP. If you have requested several codes already, call 09981809349 to unlock.'
+        ? 'Exceeded allowed OTP requests. Call 09981809349 via Whatsapp or viber to unlock.'
+        : /(unavailable due to hook|unexpected status code returned from hook)/i.test(em)
+          ? 'We could not send your OTP. If you have requested several codes already, call 09981809349 via Whatsapp or viber to unlock.'
           : (em || 'Could not send SMS OTP.'), true);
       return;
     }
