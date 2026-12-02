@@ -189,6 +189,14 @@
         </div>
       </div>
 
+      <!-- honeypot: hidden from people, bots fill it in -->
+      <div style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+        <label for="hpWebsite">Website</label>
+        <input id="hpWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <!-- Cloudflare Turnstile (only shown if TURNSTILE_SITE_KEY is set in config.js) -->
+      <div id="captchaBox" style="margin-top:14px"></div>
+
       <button id="sendOtpBtn" type="button" class="primary" style="margin-top:14px">Send OTP</button>
 
       <div id="otpVerifyWrap" hidden style="margin-top:14px; border-top:1px solid var(--line); padding-top:12px;">
@@ -498,6 +506,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script src="config.js"></script>
 <script>
 // own login slot, so a customer sign-in doesn't replace the admin login
@@ -590,14 +599,89 @@ document.querySelectorAll('.auth-tab').forEach((tab) => {
   });
 });
 
+/* ---- OTP abuse protection (client-side layer only; real enforcement must be server-side) ---- */
+const OTP_COOLDOWN_S = 60, OTP_MAX_PER_HOUR = 5, OTP_MAX_BAD_CODES = 5;
+const CAPTCHA_ON = Boolean(APP_CONFIG.TURNSTILE_SITE_KEY);
+let turnstileId = null, captchaToken = null, cooldownTimer = null, badCodes = 0;
+
+function captchaOpt() { return captchaToken ? { captchaToken } : {}; }
+
+function otpLog() {
+  try {
+    const now = Date.now();
+    return JSON.parse(localStorage.getItem('vip_otp_log') || '[]').filter((t) => now - t < 3600000);
+  } catch (e) { return []; }
+}
+function otpLogAdd() {
+  try { localStorage.setItem('vip_otp_log', JSON.stringify(otpLog().concat(Date.now()))); } catch (e) {}
+}
+
+function startCooldown(seconds) {
+  clearInterval(cooldownTimer);
+  const send = $('sendOtpBtn'), resend = $('resendOtpBtn');
+  let left = seconds;
+  const tick = () => {
+    if (left <= 0) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+      send.disabled = false; resend.disabled = false;
+      send.textContent = 'Send OTP'; resend.textContent = 'Resend OTP';
+      return;
+    }
+    send.disabled = true; resend.disabled = true;
+    send.textContent = 'Wait ' + left + 's…'; resend.textContent = 'Resend in ' + left + 's';
+    left--;
+  };
+  tick();
+  if (left > 0) cooldownTimer = setInterval(tick, 1000);
+}
+
+function afterSend() {
+  otpLogAdd();
+  badCodes = 0;
+  captchaToken = null;
+  if (window.turnstile && turnstileId !== null) { try { window.turnstile.reset(turnstileId); } catch (e) {} }
+  startCooldown(OTP_COOLDOWN_S);
+}
+
+function initCaptcha() {
+  if (!CAPTCHA_ON || turnstileId !== null) return;
+  if (!window.turnstile) { setTimeout(initCaptcha, 300); return; }
+  turnstileId = window.turnstile.render('#captchaBox', {
+    sitekey: APP_CONFIG.TURNSTILE_SITE_KEY,
+    callback: (t) => { captchaToken = t; },
+    'expired-callback': () => { captchaToken = null; },
+    'error-callback': () => { captchaToken = null; }
+  });
+}
+window.addEventListener('load', () => {
+  initCaptcha();
+  // keep the cooldown running across page reloads
+  const log = otpLog();
+  if (log.length) {
+    const left = OTP_COOLDOWN_S - Math.floor((Date.now() - log[log.length - 1]) / 1000);
+    if (left > 0) startCooldown(left);
+  }
+});
+
 async function triggerSendOtp() {
   showAuthMsg('');
+  if ($('hpWebsite').value) return;                       // honeypot tripped: silently ignore
+  if (cooldownTimer) { showAuthMsg('Please wait before requesting another OTP.', true); return; }
+  if (otpLog().length >= OTP_MAX_PER_HOUR) {
+    showAuthMsg('Too many OTP requests. Please try again in an hour.', true);
+    return;
+  }
+  if (CAPTCHA_ON && !captchaToken) {
+    showAuthMsg('Please complete the human check first.', true);
+    return;
+  }
   const role = $('authRole').value;
   const fullName = $('authFullName').value.trim();
   const btn = $('sendOtpBtn');
 
   if (authMethod === 'email') {
-    const email = $('authEmail').value.trim();
+    const email = $('authEmail').value.trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       showAuthMsg('Please enter a valid email address.', true);
       return;
@@ -608,11 +692,13 @@ async function triggerSendOtp() {
       email,
       options: {
         shouldCreateUser: true,
+        ...captchaOpt(),
         data: { role, full_name: fullName || undefined }
       }
     });
     btn.disabled = false;
     btn.textContent = 'Send OTP';
+    afterSend();
     if (error) {
       showAuthMsg(error.message || 'Could not send email OTP.', true);
       return;
@@ -633,13 +719,17 @@ async function triggerSendOtp() {
       phone: fullPhone,
       options: {
         shouldCreateUser: true,
+        ...captchaOpt(),
         data: { role, full_name: fullName || undefined }
       }
     });
     btn.disabled = false;
     btn.textContent = 'Send OTP';
+    afterSend();
     if (error) {
-      showAuthMsg(error.message || 'Could not send SMS OTP.', true);
+      showAuthMsg(/exceeded allowed otp/i.test(error.message || '')
+        ? 'Exceeded allowed OTP requests. Call 09981809349 to unlock.'
+        : (error.message || 'Could not send SMS OTP.'), true);
       return;
     }
     pendingTarget = fullPhone;
@@ -671,6 +761,13 @@ $('verifyOtpBtn').addEventListener('click', async () => {
   btn.textContent = 'Verify & Continue';
 
   if (error) {
+    badCodes++;
+    if (badCodes >= OTP_MAX_BAD_CODES) {
+      $('otpVerifyWrap').hidden = true;
+      $('otpCode').value = '';
+      showAuthMsg('Too many wrong codes. Please request a new OTP.', true);
+      return;
+    }
     showAuthMsg(error.message || 'Invalid or expired OTP. Please try again.', true);
     return;
   }
