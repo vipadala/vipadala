@@ -329,6 +329,9 @@
   const LABEL = { assigned: 'Go pick up', picked_up: 'On the way' };
   const VEH = { motorcycle: 'Motorcycle', car: 'Car / Sedan', van: 'Van / L300' };
   const AUTO_RADIUS_KM = 3.0;
+  const PICKUP_RADIUS_KM = 5;       // display only; the database enforces it
+  const LOCATION_REFRESH_MS = 60000; // keeps a parked rider's location current
+  let locTimer = null;
 
   let user = null, timer = null, watchId = null, lastSent = 0, wakeLock = null;
   let lastLat = null, lastLng = null, knownAvailIds = null;
@@ -382,7 +385,7 @@
     kicking = true;
     try {
       setAutoAccept(false);
-      stopSharing();
+      stopSharing(false);   // the other device owns the saved location now
       stopHeartbeat();
       clearInterval(timer);
       knownAvailIds = null;
@@ -657,7 +660,7 @@
   $('signOut').addEventListener('click', async () => {
     manualSignOut = true;
     setAutoAccept(false);
-    stopSharing();
+    stopSharing(false);   // rider_go_offline below clears the saved location
     stopHeartbeat();
     // only mark offline if this is still the rider's active device
     let wasActive = true;
@@ -734,6 +737,14 @@
   }
 
   async function loadAvailable() {
+    if (watchId === null || lastLat === null) {
+      $('availCount').textContent = '0';
+      knownAvailIds = null;
+      $('availableJobs').replaceChildren(h('div', { class: 'card muted' }, watchId === null
+        ? 'Turn on Share location to see bookings with pickup within ' + PICKUP_RADIUS_KM + ' km of you.'
+        : 'Waiting for your GPS location…'));
+      return;
+    }
     const { data, error } = await db.rpc('get_available_orders', { p_lat: lastLat, p_lng: lastLng });
     if (error) { jobError(error.message); return; }
     const list = data || [];
@@ -775,7 +786,7 @@
     const box = $('availableJobs');
     box.replaceChildren();
     if (!list.length) {
-      box.append(h('div', { class: 'card muted' }, 'No new bookings matching your vehicle or credit right now. Checking automatically…'));
+      box.append(h('div', { class: 'card muted' }, 'No new bookings with pickup within ' + PICKUP_RADIUS_KM + ' km matching your vehicle or credit right now. Checking automatically…'));
       return;
     }
     list.forEach((o) => box.append(availableCard(o)));
@@ -1075,31 +1086,52 @@ await refreshAll();
   }
   document.addEventListener('visibilitychange', () => {
     resumeHeartbeat();
+    if (document.visibilityState === 'visible') refreshLocation();
   });
+
+  async function sendLocation(pos, force) {
+    if (watchId === null) return;   // sharing was turned off
+    lastLat = pos.coords.latitude;
+    lastLng = pos.coords.longitude;
+    const now = Date.now();
+    if (!force && now - lastSent < 15000) return;
+    lastSent = now;
+    const { error } = await db.rpc('rider_update_location', { p_lat: lastLat, p_lng: lastLng });
+    locMsg(error ? 'Could not send location: ' + error.message : 'Location sent ' + new Date().toLocaleTimeString('en-PH'));
+  }
+
+  // asks the phone for a current position; never re-sends an old one
+  function refreshLocation() {
+    if (watchId === null) return;
+    navigator.geolocation.getCurrentPosition((pos) => sendLocation(pos, true),
+      (err) => locMsg('Location problem: ' + err.message),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+  }
 
   function startSharing() {
     if (!navigator.geolocation) { locMsg('This browser cannot share location.'); return; }
-    watchId = navigator.geolocation.watchPosition(async (pos) => {
-      lastLat = pos.coords.latitude;
-      lastLng = pos.coords.longitude;
-      const now = Date.now();
-      if (now - lastSent < 15000) return;
-      lastSent = now;
-      const { error } = await db.rpc('rider_update_location', { p_lat: lastLat, p_lng: lastLng });
-      locMsg(error ? 'Could not send location: ' + error.message : 'Location sent ' + new Date().toLocaleTimeString('en-PH'));
-    }, (err) => {
+    watchId = navigator.geolocation.watchPosition((pos) => sendLocation(pos, false), (err) => {
       locMsg('Location problem: ' + err.message);
-      stopSharing();
+      if (err.code === 1) stopSharing();   // permission denied; other errors are temporary
     }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    clearInterval(locTimer);
+    locTimer = setInterval(refreshLocation, LOCATION_REFRESH_MS);
     $('shareBtn').textContent = 'Share location: ON';
     $('shareBtn').className = 'primary';
     locMsg('Waiting for GPS…');
     requestWake();
   }
 
-  function stopSharing() {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  function stopSharing(clearServer = true) {
+    const wasSharing = watchId !== null;
+    if (wasSharing) navigator.geolocation.clearWatch(watchId);
     watchId = null;
+    clearInterval(locTimer);
+    lastLat = lastLng = null;
+    lastSent = 0;
+    if (wasSharing && clearServer) {
+      db.rpc('rider_stop_sharing').then(({ error }) => { if (error) console.warn('Stop sharing failed:', error.message); });
+    }
     if (autoAccept) setAutoAccept(false);
     $('shareBtn').textContent = 'Share location: OFF';
     $('shareBtn').className = '';
