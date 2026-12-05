@@ -329,7 +329,8 @@
   const LABEL = { assigned: 'Go pick up', picked_up: 'On the way' };
   const VEH = { motorcycle: 'Motorcycle', car: 'Car / Sedan', van: 'Van / L300' };
   const AUTO_RADIUS_KM = 3.0;
-  const PICKUP_RADIUS_KM = 5;       // display only; the database enforces it
+  let pickupRadiusKm = 5;            // display only; refreshed from the admin setting
+  const autoRadiusKm = () => Math.min(AUTO_RADIUS_KM, pickupRadiusKm);
   const LOCATION_REFRESH_MS = 60000; // keeps a parked rider's location current
   let locTimer = null;
 
@@ -640,13 +641,29 @@
     }
   }
 
+  function showAutoState() {
+    $('autoBtn').textContent = 'Auto-accept (≤' + autoRadiusKm() + ' km): ' + (autoAccept ? 'ON' : 'OFF');
+    $('autoBtn').className = autoAccept ? 'primary' : '';
+    autoMsgIfOn();
+  }
+  function autoMsgIfOn() {
+    if (autoAccept) autoMsg('Auto-accept active: nearest matching job within ' + autoRadiusKm() + ' km will be claimed automatically when you have no active delivery.');
+  }
+
+  async function loadPickupRadius() {
+    const { data, error } = await db.rpc('pickup_radius_km');
+    const km = Number(data);
+    if (error || !(km > 0) || km === pickupRadiusKm) return;
+    pickupRadiusKm = km;
+    showAutoState();
+  }
+
   function setAutoAccept(enabled) {
     autoAccept = enabled;
-    $('autoBtn').textContent = 'Auto-accept (≤' + AUTO_RADIUS_KM + ' km): ' + (enabled ? 'ON' : 'OFF');
-    $('autoBtn').className = enabled ? 'primary' : '';
+    showAutoState();
     if (enabled) {
       if (watchId === null) startSharing();
-      autoMsg('Auto-accept active: nearest matching job within ' + AUTO_RADIUS_KM + ' km will be claimed automatically when you have no active delivery.');
+      autoMsgIfOn();
     } else {
       autoMsg('');
     }
@@ -731,6 +748,7 @@
   }
 
   async function refreshAll() {
+    await loadPickupRadius();
     await loadRiderWallet();
     await loadJobs();
     await loadAvailable();
@@ -741,7 +759,7 @@
       $('availCount').textContent = '0';
       knownAvailIds = null;
       $('availableJobs').replaceChildren(h('div', { class: 'card muted' }, watchId === null
-        ? 'Turn on Share location to see bookings with pickup within ' + PICKUP_RADIUS_KM + ' km of you.'
+        ? 'Turn on Share location to see bookings with pickup within ' + pickupRadiusKm + ' km of you.'
         : 'Waiting for your GPS location…'));
       return;
     }
@@ -761,7 +779,7 @@
     ) {
       const sorted = [...list].sort((a, b) => (a.away_km ?? 9999) - (b.away_km ?? 9999));
       const nearest = sorted[0];
-      if (nearest && nearest.away_km != null && Number(nearest.away_km) <= AUTO_RADIUS_KM) {
+      if (nearest && nearest.away_km != null && Number(nearest.away_km) <= autoRadiusKm()) {
         isClaiming = true;
         autoMsg('Auto-accepting nearest booking ' + nearest.tracking_code + ' (' + nearest.away_km + ' km away)…');
         const { error: claimErr } = await db.rpc('claim_order', { p_order_id: nearest.id });
@@ -786,7 +804,7 @@
     const box = $('availableJobs');
     box.replaceChildren();
     if (!list.length) {
-      box.append(h('div', { class: 'card muted' }, 'No new bookings with pickup within ' + PICKUP_RADIUS_KM + ' km matching your vehicle or credit right now. Checking automatically…'));
+      box.append(h('div', { class: 'card muted' }, 'No new bookings with pickup within ' + pickupRadiusKm + ' km matching your vehicle or credit right now. Checking automatically…'));
       return;
     }
     list.forEach((o) => box.append(availableCard(o)));

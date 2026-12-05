@@ -256,6 +256,17 @@
       <div id="limits"></div>
     </details>
 
+    <details id="radiusCard" class="card">
+      <summary>Rider Pickup Radius <span id="radiusNow" class="badge">–</span></summary>
+      <div class="muted">Riders see and accept only bookings with pickup within this straight-line distance. Allowed: 1 to 30 km. Auto-accept stays at 3 km, or less if this is lower. Admin Assign is not limited.</div>
+      <label for="radiusKm">Pickup radius (km)</label>
+      <input id="radiusKm" type="number" min="1" max="30" step="0.5" inputmode="decimal">
+      <div class="row">
+        <button id="radiusSaveBtn" class="primary" type="button">Save Radius</button>
+      </div>
+      <div id="radiusMsg" class="muted line"></div>
+    </details>
+
     <details id="tipHistory" class="card">
       <summary>Tip History</summary>
       <div class="muted">Shows what riders report. VIPadala does not receive or verify tip money. Dates are the booking date.</div>
@@ -637,6 +648,7 @@
     render(o.data || []);
     await loadTopups();
     await loadFees();
+    await loadRadius();
     if ($('tipHistory').open) await loadTipHistory();
   }
 
@@ -840,6 +852,34 @@
     if (error) alert(error.message);
     await refresh();
   }
+
+  /* Rider pickup radius */
+  let radiusKm = null;   // value saved in the database
+
+  async function loadRadius() {
+    const { data, error } = await db.rpc('pickup_radius_km');
+    if (error) { $('radiusMsg').textContent = 'Could not load the radius: ' + error.message; return; }
+    const km = Number(data);
+    // fill the box on first load or when the saved value changes, not over what is being typed
+    if (km !== radiusKm) $('radiusKm').value = String(km);
+    radiusKm = km;
+    $('radiusNow').textContent = km + ' km';
+  }
+
+  $('radiusSaveBtn').addEventListener('click', async () => {
+    const msg = $('radiusMsg');
+    const km = Number($('radiusKm').value);
+    if (!(km >= 1 && km <= 30)) { msg.textContent = 'Enter a radius from 1 to 30 km.'; return; }
+    if (!confirm('Change the rider pickup radius to ' + km + ' km? This applies to all riders.')) return;
+    const btn = $('radiusSaveBtn');
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    const { error } = await db.rpc('admin_set_pickup_radius', { p_km: km });
+    btn.disabled = false;
+    if (error) { msg.textContent = 'Save failed: ' + error.message; return; }
+    msg.textContent = 'Saved. Pickup radius is now ' + km + ' km.';
+    await loadRadius();
+  });
 
   /* Tips */
   const TIP_BY = { cash: 'cash', gcash: 'GCash', maya: 'Maya' };
