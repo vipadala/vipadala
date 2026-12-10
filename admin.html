@@ -269,7 +269,7 @@
 
     <details id="feeRulesCard" class="card">
       <summary>Delivery Fees</summary>
-      <div class="muted">Fee = base + km in each band &times; its rate (&#8369; per km). Bands end at the km shown; band 4 is everything beyond band 3. Parcel size does not change the fee. Changes apply to new quotes only.</div>
+      <div class="muted">Fee = base + km in each band &times; its rate (&#8369; per km). Each band's end is the distance from pickup (band 2 ends at 7 km means km 3 to 7); band 4 is everything beyond band 3. Parcel size does not change the fee. Changes apply to new quotes only.</div>
       <div id="feeRulesBody"></div>
       <div id="feeRulesMsg" class="muted line"></div>
     </details>
@@ -902,13 +902,14 @@
     (data || []).forEach((r) => {
       const box = document.createElement('div');
       box.dataset.veh = r.vehicle_type;
-      const num = (k, label, step) => '<label>' + label + '</label><input data-k="' + k + '" type="number" min="0" step="' + step + '" inputmode="decimal" value="' + Number(r[k]) + '">';
+      const fld = (k, label, step) => '<span style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px"><span class="muted" style="white-space:nowrap">' + label + '</span><input data-k="' + k + '" type="number" min="0" step="' + step + '" inputmode="decimal" value="' + Number(r[k]) + '" style="width:100%;min-width:60px;margin:0"></span>';
+      const line = (a) => '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0"><b style="min-width:64px">' + a[0] + '</b>' + a[1] + (a[2] || '') + '</div>';
       box.innerHTML = '<h3 style="margin:14px 0 4px">' + FEE_VEH[r.vehicle_type] + '</h3>'
-        + num('base', 'Base fee (&#8369;)', '1')
-        + num('b1', 'Band 1 ends (km)', '0.5') + num('r1', 'Band 1 rate (&#8369;/km)', '0.05')
-        + num('b2', 'Band 2 ends (km)', '0.5') + num('r2', 'Band 2 rate (&#8369;/km)', '0.05')
-        + num('b3', 'Band 3 ends (km)', '0.5') + num('r3', 'Band 3 rate (&#8369;/km)', '0.05')
-        + num('r4', 'Band 4 rate, beyond band 3 (&#8369;/km)', '0.05')
+        + line(['Base', fld('base', '&#8369;', '1')])
+        + line(['Band 1', fld('b1', 'ends at km', '0.5'), fld('r1', '&#8369;/km', '0.05')])
+        + line(['Band 2', fld('b2', 'ends at km', '0.5'), fld('r2', '&#8369;/km', '0.05')])
+        + line(['Band 3', fld('b3', 'ends at km', '0.5'), fld('r3', '&#8369;/km', '0.05')])
+        + line(['Band 4', '<span class="muted" style="flex:1;min-width:140px">beyond band 3</span>', fld('r4', '&#8369;/km', '0.05')])
         + '<div class="row"><button class="primary" type="button">Save ' + FEE_VEH[r.vehicle_type] + '</button></div>';
       box.querySelector('button').addEventListener('click', () => saveFeeRule(box));
       body.appendChild(box);
