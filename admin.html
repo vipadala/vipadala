@@ -267,6 +267,13 @@
       <div id="radiusMsg" class="muted line"></div>
     </details>
 
+    <details id="feeRulesCard" class="card">
+      <summary>Delivery Fees</summary>
+      <div class="muted">Fee = base + km in each band &times; its rate (&#8369; per km). Bands end at the km shown; band 4 is everything beyond band 3. Parcel size does not change the fee. Changes apply to new quotes only.</div>
+      <div id="feeRulesBody"></div>
+      <div id="feeRulesMsg" class="muted line"></div>
+    </details>
+
     <details id="tipHistory" class="card">
       <summary>Tip History</summary>
       <div class="muted">Shows what riders report. VIPadala does not receive or verify tip money. Dates are the booking date.</div>
@@ -649,6 +656,7 @@
     await loadTopups();
     await loadFees();
     await loadRadius();
+    await loadFeeRules();
     if ($('tipHistory').open) await loadTipHistory();
   }
 
@@ -880,6 +888,50 @@
     msg.textContent = 'Saved. Pickup radius is now ' + km + ' km.';
     await loadRadius();
   });
+
+  /* Delivery fee settings */
+  const FEE_VEH = { motorcycle: 'Motorcycle', car: 'Car', van: 'Van' };
+  const FEE_F = ['base','b1','b2','b3','r1','r2','r3','r4'];
+  async function loadFeeRules() {
+    const msg = $('feeRulesMsg');
+    const { data, error } = await db.rpc('admin_fee_rules');
+    if (error) { msg.textContent = 'Could not load fees: ' + error.message; return; }
+    if ($('feeRulesBody').contains(document.activeElement)) return;   // do not overwrite typing
+    const body = $('feeRulesBody');
+    body.innerHTML = '';
+    (data || []).forEach((r) => {
+      const box = document.createElement('div');
+      box.dataset.veh = r.vehicle_type;
+      const num = (k, label, step) => '<label>' + label + '</label><input data-k="' + k + '" type="number" min="0" step="' + step + '" inputmode="decimal" value="' + Number(r[k]) + '">';
+      box.innerHTML = '<h3 style="margin:14px 0 4px">' + FEE_VEH[r.vehicle_type] + '</h3>'
+        + num('base', 'Base fee (&#8369;)', '1')
+        + num('b1', 'Band 1 ends (km)', '0.5') + num('r1', 'Band 1 rate (&#8369;/km)', '0.05')
+        + num('b2', 'Band 2 ends (km)', '0.5') + num('r2', 'Band 2 rate (&#8369;/km)', '0.05')
+        + num('b3', 'Band 3 ends (km)', '0.5') + num('r3', 'Band 3 rate (&#8369;/km)', '0.05')
+        + num('r4', 'Band 4 rate, beyond band 3 (&#8369;/km)', '0.05')
+        + '<div class="row"><button class="primary" type="button">Save ' + FEE_VEH[r.vehicle_type] + '</button></div>';
+      box.querySelector('button').addEventListener('click', () => saveFeeRule(box));
+      body.appendChild(box);
+    });
+  }
+
+  async function saveFeeRule(box) {
+    const msg = $('feeRulesMsg');
+    const v = box.dataset.veh, f = {};
+    for (const k of FEE_F) f[k] = Number(box.querySelector('[data-k="' + k + '"]').value);
+    if (FEE_F.some((k) => !Number.isFinite(f[k]) || f[k] < 0)) { msg.textContent = 'Fill every box with a number, 0 or more.'; return; }
+    if (!(f.b1 <= f.b2 && f.b2 <= f.b3)) { msg.textContent = 'Band end points must go up: band 1 \u2264 band 2 \u2264 band 3.'; return; }
+    if (!confirm('Save the ' + FEE_VEH[v] + ' fees? New quotes will use them right away.')) return;
+    const btn = box.querySelector('button');
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    const { error } = await db.rpc('admin_set_fee_rule', { p_vehicle: v, p_base: f.base, p_b1: f.b1, p_b2: f.b2, p_b3: f.b3, p_r1: f.r1, p_r2: f.r2, p_r3: f.r3, p_r4: f.r4 });
+    btn.disabled = false;
+    if (error) { msg.textContent = 'Save failed: ' + error.message; return; }
+    msg.textContent = 'Saved ' + FEE_VEH[v] + ' fees.';
+    document.activeElement && document.activeElement.blur();
+    await loadFeeRules();
+  }
 
   /* Tips */
   const TIP_BY = { cash: 'cash', gcash: 'GCash', maya: 'Maya' };
